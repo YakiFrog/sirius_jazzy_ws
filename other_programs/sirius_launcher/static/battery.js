@@ -147,11 +147,11 @@
   }
 
   function render(data){
-    last=data;
-    window.siriusBatterySnapshot=data;
-    window.dispatchEvent(new CustomEvent('sirius:battery-state',{detail:data}));
-    renderBatteryHistory(data);
     const battery=source(data,'battery','BatteryState'),driver=source(data,'driver','RoboteqStatus'),details=source(data,'details','SolixStatus');
+    last={...data,driver};
+    window.siriusBatterySnapshot=last;
+    window.dispatchEvent(new CustomEvent('sirius:battery-state',{detail:last}));
+    renderBatteryHistory(data);
     const primary=data.source_type==='RoboteqStatus'?driver:battery;
     const live=primary.state==='live',driverLive=driver.state==='live';
     const detailsLive=details.state==='live';

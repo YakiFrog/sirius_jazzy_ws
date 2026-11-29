@@ -51,6 +51,15 @@
 .nav-mode-feedback.is-success{color:var(--mint)}
 .nav-mode-feedback.is-failure{color:var(--red)}
 .nav-mode-feedback.is-applying{color:var(--accent)}
+.nav-route-control{display:grid;gap:8px;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.nav-route-heading{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.nav-route-heading h4{margin:0;font-size:13px}
+.nav-route-heading span{font:11px ui-monospace,monospace;color:var(--muted)}
+.nav-route-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nav-route-buttons button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px}
+.nav-route-buttons svg{width:16px;height:16px;flex:none}
+#nav-route-resume{border-color:var(--accent);color:var(--accent)}
+.nav-route-buttons button:disabled{opacity:.6}
 .nav-mode-details{margin:0;padding:9px 11px;max-height:150px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;color:var(--red);font:10px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .nav-mode-details[hidden]{display:none}
 

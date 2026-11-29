@@ -131,3 +131,13 @@
 @media(min-width:821px){
  .refined-ui .face-dialog .face-live-frame{width:100%;max-width:calc(130px*var(--face-aspect,16/9));height:auto;max-height:130px;margin-inline:auto}
 }
+
+#face-action-mic{
+ display:grid;place-items:center;flex:0 0 42px;min-width:42px;min-height:42px;padding:0;color:var(--accent)
+}
+#face-action-mic svg{width:18px;height:18px}
+#face-action-mic[aria-pressed=true]{color:var(--red);border-color:currentColor;background:var(--panel-2)}
+#face-action-mic .face-mic-stop,#face-action-mic[aria-pressed=true] .face-mic-start{display:none}
+#face-action-mic[aria-pressed=true] .face-mic-stop{display:block}
+#face-voice-feedback{margin:-2px 0 9px}
+@media(max-width:480px){.face-action-form input{font-size:16px}}

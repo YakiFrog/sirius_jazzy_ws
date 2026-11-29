@@ -45,6 +45,7 @@ from topic_monitor import TopicMonitor
 from process_health import LogHealth, battery_health, readiness_health, readiness_pattern
 from input_wait import InputWaitMonitor
 from emergency_stop_command import send_emergency_stop
+from navigation_control import send_navigation_control
 from teleop_process import TeleopBridge
 from teleop_control import VelocityControl
 from documentation_notes import register_documentation_notes
@@ -73,6 +74,7 @@ NAV_MODE = NavModeService()
 app = Flask(__name__)
 app.wsgi_app = LocalHTTPSProxy(app.wsgi_app)
 LOCK = threading.Lock()
+NAV_CONTROL_LOCK = threading.Lock()
 MANAGERS = {}
 BUTTONS = {}
 GROUPS = []
@@ -1539,6 +1541,28 @@ def api_navigation_mode_apply():
         result, status = NAV_MODE.apply(str(body.get("mode", "")), domain)
     except ValueError as error:
         return jsonify({"ok": False, "error": str(error)}), 400
+    return jsonify(result), status
+
+
+@app.route("/api/navigation_control", methods=["POST"])
+def api_navigation_control():
+    if not auth_ok():
+        return jsonify({"error": "auth"}), 401
+    origin = request.headers.get('Origin')
+    if (origin and urlsplit(origin).netloc != request.host) or request.headers.get('Sec-Fetch-Site') == 'cross-site':
+        return jsonify(error='同じLauncher画面から操作してください'), 403
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "error": "invalid request"}), 400
+    if not NAV_CONTROL_LOCK.acquire(blocking=False):
+        return jsonify(error='別の走行指令を送信中です'), 409
+    try:
+        domain = NAV_MODE.domain(body.get("domain") or DEFAULT_DOMAIN or "53")
+        result, status = send_navigation_control(body.get("command"), domain)
+    except ValueError as error:
+        return jsonify({"ok": False, "error": str(error)}), 400
+    finally:
+        NAV_CONTROL_LOCK.release()
     return jsonify(result), status
 
 

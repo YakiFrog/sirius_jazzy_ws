@@ -22,6 +22,7 @@
 #define NAV2_AMCL__AMCL_NODE_HPP_
 
 #include <atomic>
+#include <chrono>
 #include <map>
 #include <memory>
 #include <string>
@@ -38,6 +39,7 @@
 #include "nav2_msgs/srv/set_initial_pose.hpp"
 #include "nav_msgs/srv/set_map.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
+#include "std_msgs/msg/header.hpp"
 #include "std_srvs/srv/empty.hpp"
 #include "tf2_ros/transform_broadcaster.h"
 #include "tf2_ros/transform_listener.h"
@@ -148,6 +150,9 @@ protected:
   map_t * convertMap(const nav_msgs::msg::OccupancyGrid & map_msg);
   bool first_map_only_{true};
   std::atomic<bool> first_map_received_{false};
+  std_msgs::msg::Header active_map_header_;
+  std::chrono::steady_clock::time_point next_map_ready_{};
+  rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Header>::SharedPtr map_ready_pub_;
   amcl_hyp_t * initial_pose_hyp_;
   std::recursive_mutex mutex_;
   rclcpp::Subscription<nav_msgs::msg::OccupancyGrid>::ConstSharedPtr map_sub_;
@@ -183,6 +188,7 @@ protected:
    * @brief Initialize pub subs of AMCL
    */
   void initPubSub();
+  void initMapSubscription();
   rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::ConstSharedPtr
     initial_pose_sub_;
   rclcpp_lifecycle::LifecyclePublisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr

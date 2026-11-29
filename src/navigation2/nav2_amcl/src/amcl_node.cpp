@@ -265,6 +265,7 @@ AmclNode::on_activate(const rclcpp_lifecycle::State & /*state*/)
 
   // Lifecycle publishers must be explicitly activated
   pose_pub_->on_activate();
+  map_ready_pub_->on_activate();
   particle_cloud_pub_->on_activate();
 
   first_pose_sent_ = false;
@@ -310,6 +311,7 @@ AmclNode::on_deactivate(const rclcpp_lifecycle::State & /*state*/)
 
   // Lifecycle publishers must be explicitly deactivated
   pose_pub_->on_deactivate();
+  map_ready_pub_->on_deactivate();
   particle_cloud_pub_->on_deactivate();
 
   // shutdown and reset dynamic parameter handler
@@ -355,6 +357,7 @@ AmclNode::on_cleanup(const rclcpp_lifecycle::State & /*state*/)
 
   // PubSub
   pose_pub_.reset();
+  map_ready_pub_.reset();
   particle_cloud_pub_.reset();
 
   // Odometry
@@ -740,6 +743,14 @@ AmclNode::laserReceived(sensor_msgs::msg::LaserScan::ConstSharedPtr laser_scan)
         transform_tolerance_;
       sendMapToOdomTransform(transform_expiration);
     }
+  }
+
+  // Creating the laser model may build the distance field for a new map.
+  // Signal readiness after that work, even before the first InitialPose.
+  const auto steady_now = std::chrono::steady_clock::now();
+  if (steady_now >= next_map_ready_ && map_ready_pub_->is_activated()) {
+    map_ready_pub_->publish(active_map_header_);
+    next_map_ready_ = steady_now + std::chrono::milliseconds(500);
   }
 }
 
@@ -1390,9 +1401,7 @@ AmclNode::dynamicParametersCallback(
   // Re-initialize the map
   if (reinit_map) {
     map_sub_.reset();
-    map_sub_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
-      map_topic_, rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable(),
-      std::bind(&AmclNode::mapReceived, this, std::placeholders::_1));
+    initMapSubscription();
   }
 
   result.successful = true;
@@ -1433,6 +1442,8 @@ AmclNode::handleMapMessage(const nav_msgs::msg::OccupancyGrid & msg)
   }
   freeMapDependentMemory();
   map_ = convertMap(msg);
+  active_map_header_ = msg.header;
+  next_map_ready_ = {};
 
 #if NEW_UNIFORM_SAMPLING
   createFreeSpaceVector();
@@ -1555,13 +1566,27 @@ AmclNode::initPubSub()
     "amcl_pose",
     rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable());
 
+  map_ready_pub_ = create_publisher<std_msgs::msg::Header>(
+    "~/map_ready", rclcpp::QoS(1).transient_local().reliable());
+
+  // Keep callbacks that take the scan/map mutex off the lifecycle/bond executor.
+  rclcpp::SubscriptionOptions pose_options;
+  pose_options.callback_group = callback_group_;
   initial_pose_sub_ = create_subscription<geometry_msgs::msg::PoseWithCovarianceStamped>(
     "initialpose", rclcpp::SystemDefaultsQoS(),
-    std::bind(&AmclNode::initialPoseReceived, this, std::placeholders::_1));
+    std::bind(&AmclNode::initialPoseReceived, this, std::placeholders::_1),
+    pose_options);
+  initMapSubscription();
+}
 
+void
+AmclNode::initMapSubscription()
+{
+  rclcpp::SubscriptionOptions map_options;
+  map_options.callback_group = callback_group_;
   map_sub_ = create_subscription<nav_msgs::msg::OccupancyGrid>(
     map_topic_, rclcpp::QoS(rclcpp::KeepLast(1)).transient_local().reliable(),
-    std::bind(&AmclNode::mapReceived, this, std::placeholders::_1));
+    std::bind(&AmclNode::mapReceived, this, std::placeholders::_1), map_options);
 
   RCLCPP_INFO(get_logger(), "Subscribed to map topic.");
 }
@@ -1575,7 +1600,8 @@ AmclNode::initServices()
 
   initial_guess_srv_ = create_service<nav2_msgs::srv::SetInitialPose>(
     "set_initial_pose",
-    std::bind(&AmclNode::initialPoseReceivedSrv, this, _1, _2, _3));
+    std::bind(&AmclNode::initialPoseReceivedSrv, this, _1, _2, _3),
+    rclcpp::ServicesQoS(), callback_group_);
 
   nomotion_update_srv_ = create_service<std_srvs::srv::Empty>(
     "request_nomotion_update",

@@ -1,0 +1,10 @@
+free_thresh: 0.25
+image: local.png
+mode: raw
+negate: 0
+occupied_thresh: 0.65
+origin:
+- 15.25
+- -153.60000000000002
+- 0.0
+resolution: 0.05

@@ -35,7 +35,7 @@ body{box-sizing:border-box;height:100dvh;margin:0;background:var(--shell-bg);ove
 <body>
 <div class="ios-pwa-status-strip" aria-hidden="true"></div>
 <div id="boot">読み込み中…</div>
-<iframe id="app" title="SiriusLauncher" src="/console" allow="fullscreen"></iframe>
+<iframe id="app" title="SiriusLauncher" src="/console" allow="fullscreen; microphone 'self'"></iframe>
 <script>
 (function(){
   const frame=document.getElementById('app');

@@ -596,7 +596,7 @@
   gap: 7px;
   margin: 8px 0;
 }
-.me-fields label, .me-save-name {
+.me-fields label, .me-action-field, .me-save-name {
   display: grid;
   align-content: start;
   gap: 4px;
@@ -604,9 +604,41 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
-.me-fields label:has(input[type=text]) {
+.me-fields label:has(input[type=text]), .me-action-field:has(> input[type=text]) {
   grid-column: 1 / -1;
 }
+.me-action-heading {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+.me-action-info {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  min-height: 32px;
+  margin-block: -5px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.me-action-info span {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 700 11px/1 system-ui, sans-serif;
+}
+.me-action-info:hover, .me-action-info:focus-visible { background: var(--accent-bg); }
+.me-action-info:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .me-change-map {
   display: grid;
   grid-column: 1 / -1;
@@ -614,7 +646,7 @@
   align-items: end;
   gap: 4px 7px;
 }
-.me-fields .me-change-map label { grid-column: 1; }
+.me-fields .me-change-map > .me-action-field { grid-column: 1; }
 .me-change-map button { min-height: 34px; }
 .me-change-map-options, .me-initial-target { grid-column: 1 / -1; }
 .me-change-map-options p { margin: 4px 0 0; }
@@ -684,6 +716,19 @@
   margin: 6px 0;
   font-size: 12px;
   overflow-wrap: anywhere;
+}
+.me-action-help { width: min(440px, calc(100vw - 24px)); }
+.me-action-help h3 { margin: 16px 0 0; font-size: 13px; }
+.me-action-help p { font-size: 13px; line-height: 1.6; }
+.me-action-help pre {
+  margin: 8px 0 14px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 ui-monospace, monospace;
 }
 .me-dialog .me-actions {
   margin: 8px 0;
