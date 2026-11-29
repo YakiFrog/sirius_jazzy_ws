@@ -30,6 +30,11 @@
       <section id="battery-input-card"><small>Anker 入力合計</small><strong id="battery-power-input">— W</strong></section>
       <section id="battery-output-card"><small>Anker 出力合計</small><strong id="battery-power-output">— W</strong></section>
     </div>
+    <section class="battery-history-card" aria-label="バッテリー残量の推移">
+      <div class="battery-history-head"><h3>残量の推移</h3><span id="battery-history-window">履歴を収集中</span></div>
+      <div class="battery-history-chart" id="battery-history-chart"><p class="battery-history-empty">履歴を収集中…</p></div>
+      <div class="battery-history-legend" id="battery-history-legend"></div>
+    </section>
     <div class="battery-details-grid">
     <section class="battery-source-group" id="battery-body-group">
       <div class="battery-source-heading"><h3>バッテリー本体</h3><span id="battery-body-state">未取得</span></div>
@@ -96,6 +101,51 @@
     if(faultFlags(record)>0)return 'ドライバー通知';
     return record.charging||'受信中';
   }
+  function renderBatteryHistory(data){
+    const box=document.getElementById('battery-history-chart');
+    const legend=document.getElementById('battery-history-legend');
+    const windowLabel=document.getElementById('battery-history-window');
+    if(!box||!legend||!windowLabel)return;
+    const history=data.history||{};
+    const now=Date.now()/1000;
+    const maxWindow=Number(data.history_window_seconds)||6*3600;
+    const series=[
+      {key:'battery',label:'本体',color:'var(--accent)',points:(history.battery||[]).filter(p=>Number.isFinite(p.time)&&Number.isFinite(p.percentage))},
+      {key:'solix',label:'Anker',color:'var(--mint)',points:(history.solix||[]).filter(p=>Number.isFinite(p.time)&&Number.isFinite(p.percentage))}
+    ].filter(item=>item.points.length);
+    if(!series.length){box.innerHTML='<p class="battery-history-empty">残量履歴を収集中…</p>';legend.replaceChildren();windowLabel.textContent='履歴を収集中';return;}
+    const times=series.flatMap(item=>item.points.map(p=>p.time));
+    const first=Math.min(...times),latest=Math.max(...times,now);
+    let start=Math.max(first,now-maxWindow),end=Math.max(latest,now);
+    if(end-start<60)start=end-60;
+    const span=end-start;
+    const w=620,h=180,left=34,right=12,top=10,bottom=25;
+    const x=t=>left+(t-start)/span*(w-left-right);
+    const y=p=>top+(100-Math.max(0,Math.min(100,p)))/100*(h-top-bottom);
+    const label=t=>new Date(t*1000).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false});
+    const parts=[`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="バッテリー残量の時間推移">`];
+    for(const value of [0,25,50,75,100]){
+      const gy=y(value);parts.push(`<line x1="${left}" y1="${gy.toFixed(1)}" x2="${w-right}" y2="${gy.toFixed(1)}" stroke="var(--line)" stroke-width=".7" stroke-dasharray="3 5"/>`);
+      parts.push(`<text x="${left-6}" y="${(gy+3).toFixed(1)}" text-anchor="end" font-size="9" fill="var(--muted)">${value}</text>`);
+    }
+    for(const index of [0,1,2,3]){
+      const t=start+span*index/3,gx=x(t),anchor=index===0?'start':index===3?'end':'middle';
+      parts.push(`<line x1="${gx.toFixed(1)}" y1="${top}" x2="${gx.toFixed(1)}" y2="${h-bottom}" stroke="var(--line)" stroke-width=".6" opacity=".55"/>`);
+      parts.push(`<text x="${gx.toFixed(1)}" y="${h-7}" text-anchor="${anchor}" font-size="9" fill="var(--muted)">${label(t)}</text>`);
+    }
+    for(const item of series){
+      const points=item.points.map(p=>[x(p.time),y(p.percentage)]);
+      const path=points.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+      parts.push(`<path d="${path}" fill="none" stroke="${item.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`);
+      const lastPoint=points.at(-1),lastValue=item.points.at(-1).percentage;
+      parts.push(`<circle cx="${lastPoint[0].toFixed(1)}" cy="${lastPoint[1].toFixed(1)}" r="2.8" fill="${item.color}"/><text x="${Math.min(w-right-34,lastPoint[0]+5).toFixed(1)}" y="${Math.max(10,lastPoint[1]-5).toFixed(1)}" font-size="9" fill="${item.color}">${lastValue.toFixed(1)}%</text>`);
+    }
+    parts.push('</svg>');box.innerHTML=parts.join('');
+    windowLabel.textContent=span>=3600?'直近 '+(span/3600).toFixed(span%3600?1:0)+'時間':'直近 '+Math.max(1,Math.round(span/60))+'分';
+    legend.replaceChildren();
+    for(const item of series){const chip=document.createElement('span'),swatch=document.createElement('i');swatch.style.background=item.color;chip.append(swatch,item.label);legend.append(chip);}
+  }
+
   function render(data){
     const battery=source(data,'battery','BatteryState'),driver=source(data,'driver','RoboteqStatus'),details=source(data,'details','SolixStatus');
     last={...data,driver};
