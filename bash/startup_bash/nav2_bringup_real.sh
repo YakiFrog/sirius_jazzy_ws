@@ -119,6 +119,7 @@ while : ;do
     
     ros2 launch sirius_navigation nav2_mux.launch.py \
     use_sim_time:=False \
+    wait_for_localization:=True \
     map:=$selected_map \
     params_file:="$PARAMS_FILE" \
     use_composition:=False

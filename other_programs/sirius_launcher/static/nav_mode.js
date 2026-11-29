@@ -1,10 +1,11 @@
 'use strict';
 const NAV={modes:[],state:null,selected:null,busy:false,loading:null,pollBusy:false,modalOpen:false,returnFocus:null};
+let routeControlBusy=false;
 
 function navEsc(value){
   return String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 }
-function navDomain(){try{return dom()||'';}catch(_){const el=document.getElementById('domain');return el?el.value:'';}}
+function navDomain(){return dom().trim();}
 function navStatusText(status){
   if(status==='ok')return '';
   if(status==='unavailable')return '状態を取得できません';
@@ -38,7 +39,7 @@ function navPaint(){
     if(headerSpeed)headerSpeed.textContent=current?navSpeedText(current.speed):'';
     navSetStatusClass(header,NAV.busy?'is-applying':navStatusClass(status));
     header.title=current?`Nav2走行モード: ${current.label}（設定速度 ${navSpeedText(current.speed)}）`:'Nav2走行モードの状態を取得できません。クリックして確認';
-    header.setAttribute('aria-label',`Nav2走行モード ${current?current.label:'状態未取得'}。変更パネルを開く`);
+    header.setAttribute('aria-label',`Nav2走行操作、走行モード ${current?current.label:'状態未取得'}`);
   }
   const card=document.getElementById('drive-nav-mode');
   if(card){
@@ -166,16 +167,19 @@ async function navOpen(){
   document.body.classList.add('nav-mode-open');
   navOpenFeedback('');
   const details=document.getElementById('nav-mode-details');if(details)details.hidden=true;
-  await Promise.all([navLoadModes(),navPoll(true)]);
   const focus=document.getElementById('nav-mode-close')||document.getElementById('nav-mode-modal');
   if(focus)focus.focus({preventScroll:true});
+  await Promise.all([navLoadModes(),navPoll(true)]);
 }
 function navClose(){
   const modal=document.getElementById('nav-mode-modal');
   NAV.modalOpen=false;
   if(modal)modal.hidden=true;
   document.body.classList.remove('nav-mode-open');
-  if(NAV.returnFocus&&NAV.returnFocus.isConnected)NAV.returnFocus.focus({preventScroll:true});
+  const opener=NAV.returnFocus;
+  if(opener?.isConnected){
+    (opener.getClientRects().length?opener:document.getElementById('header-more-button'))?.focus({preventScroll:true});
+  }
 }
 function navOpenFeedback(text,kind){
   const feedback=document.getElementById('nav-mode-feedback');
@@ -216,12 +220,42 @@ async function navApply(){
     NAV.busy=false;navPaint();
   }
 }
+
+async function sendRouteControl(command){
+  if(routeControlBusy)return;
+  const pause=document.getElementById('nav-route-pause');
+  const resume=document.getElementById('nav-route-resume');
+  const feedback=document.getElementById('nav-route-feedback');
+  const label=command==='pause'?'一時停止':'再開';
+  routeControlBusy=true;
+  pause.disabled=resume.disabled=true;
+  feedback.className='nav-mode-feedback is-applying';
+  feedback.textContent=label+'指令を送信中…';
+  try{
+    const response=await fetch('/api/navigation_control',{method:'POST',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({command,domain:navDomain()}),
+      signal:AbortSignal.timeout(10000)});
+    const data=await response.json();
+    if(!response.ok||!data.ok)throw new Error(data.error||'指令を送信できませんでした');
+    feedback.className='nav-mode-feedback is-success';
+    feedback.textContent=label+'指令を送信しました';
+  }catch(error){
+    feedback.className='nav-mode-feedback is-failure';
+    feedback.textContent=error.message||'指令の送信結果を確認できませんでした';
+  }finally{
+    routeControlBusy=false;
+    pause.disabled=resume.disabled=false;
+  }
+}
+
 document.addEventListener('DOMContentLoaded',()=>{
   const openers=['header-nav-mode','drive-nav-change'];
   openers.forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('click',navOpen);});
   const close=document.getElementById('nav-mode-close');if(close)close.addEventListener('click',navClose);
   const cancel=document.getElementById('nav-mode-cancel');if(cancel)cancel.addEventListener('click',navClose);
   const apply=document.getElementById('nav-mode-apply');if(apply)apply.addEventListener('click',navApply);
+  document.getElementById('nav-route-pause')?.addEventListener('click',()=>sendRouteControl('pause'));
+  document.getElementById('nav-route-resume')?.addEventListener('click',()=>sendRouteControl('resume'));
   const modal=document.getElementById('nav-mode-modal');
   if(modal)modal.addEventListener('click',event=>{if(event.target===modal)navClose();});
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&NAV.modalOpen){event.preventDefault();navClose();}});

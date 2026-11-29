@@ -41,3 +41,84 @@
 .face-power-actions { margin-bottom: 8px; }
 .face-power-actions > button { min-width: 60px; }
 .face-power-feedback { margin: 0 0 8px; min-height: 0; }
+
+/* Compact Face/Ear dialog. Desktop gets smaller controls; touch keeps a usable minimum. */
+.face-dialog{width:min(820px,calc(100vw - 48px));padding:16px;font-size:11px}
+.face-dialog-heading{margin-bottom:12px;padding-bottom:10px}
+.face-dialog-heading h2{font-size:17px;margin-top:2px}
+.face-eyebrow{font-size:8px;letter-spacing:1.4px}
+.face-dialog .face-close{min-width:34px;min-height:34px;font-size:20px}
+.face-dialog button{min-height:36px;padding:6px 10px;font-size:11px}
+.face-status-area{padding:11px}
+.face-status-area>strong{font-size:12px;line-height:1.5}
+.face-indicators{gap:4px;margin:7px 0}
+.face-indicators span{font-size:9px;padding:2px 5px}
+#face-shortcut-name{font-size:9px;line-height:1.5;margin:5px 0 8px}
+.face-window-actions,.face-text-actions{gap:5px}
+.face-section{margin:14px 0 0}
+.face-section h3,.face-section>label{font-size:11px;margin-bottom:6px}
+.face-section-head{gap:5px;margin-bottom:6px}
+.face-dialog .face-collapse-toggle{font-size:11px;min-height:24px}
+.face-dialog .face-drag-handle{flex-basis:28px;width:28px;height:26px}
+.face-expression-grid{gap:5px}
+.face-gaze-grid{grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,38px);gap:4px}
+.face-section textarea{min-height:58px;max-height:130px;padding:8px;margin-bottom:7px}
+.face-action-mode{gap:2px;padding:2px}
+.face-action-mode button{min-height:30px;padding:5px 8px;font-size:10px}
+.face-action-form{gap:5px;margin-bottom:7px}
+.face-action-form input{min-height:36px;padding:6px 8px;font-size:11px}
+.face-action-form button{min-width:60px;min-height:36px}
+.face-action-presets{grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:5px}
+.face-action-presets button{min-height:32px;padding:5px 7px;font-size:10px}
+.face-speech-preset-head{margin:9px 0 5px}
+.face-speech-preset-head button{min-height:30px;padding:5px 8px}
+.face-speech-presets{max-height:150px;gap:4px}
+.face-speech-preset{grid-template-columns:minmax(0,1fr) 32px 32px 32px;gap:4px}
+.face-speech-preset-text{min-height:32px;padding:5px 7px;font-size:10px}
+.face-speech-preset-play,.face-speech-preset-edit-button,.face-speech-preset-remove{min-width:32px;min-height:32px;font-size:15px}
+.face-speech-preset-play{font-size:13px}
+.face-speech-preset-editor{grid-template-columns:minmax(0,1fr) 44px 38px;gap:4px}
+.face-speech-preset-editor input,.face-speech-preset-editor button{min-height:32px;font-size:10px}
+.face-feedback{min-height:16px;margin-top:10px;font-size:10px;line-height:1.5}
+.face-panel-note{font-size:9px;line-height:1.5;margin-top:5px}
+.face-power-actions{margin-bottom:5px}
+.face-power-feedback{margin-bottom:5px}
+.face-live-preview{margin-bottom:10px;padding:8px}
+.face-live-heading{font-size:10px;margin-bottom:5px}
+.face-live-frame{height:120px}
+#face-live-empty{font-size:11px;line-height:1.5}
+#face-live-empty small{font-size:9px}
+@media(min-width:821px){
+ .face-dialog{width:min(820px,calc(100vw - 48px))}
+ .face-widgets{gap:10px 12px}
+ .face-widgets>.face-section,.face-widgets>.face-status-area{padding:11px;border-radius:8px}
+ .face-widgets .face-message-section textarea{min-height:60px}
+ .face-widgets>.face-live-preview{grid-column:1/-1;margin:0}
+ .face-live-frame{height:130px}
+}
+@media(pointer:coarse){
+ .face-dialog button{min-height:40px;padding:8px 10px}
+ .face-action-mode button,.face-action-presets button,.face-speech-preset-head button,.face-speech-preset-text,.face-speech-preset-play,.face-speech-preset-edit-button,.face-speech-preset-remove,.face-speech-preset-editor input,.face-speech-preset-editor button{min-height:40px}
+}
+@media(max-width:480px){
+ .face-dialog{padding:14px;width:calc(100vw - 16px);max-height:92dvh}
+ .face-dialog button{font-size:10px;padding:6px 8px}
+ .face-dialog-heading h2{font-size:16px}
+ .face-window-actions button,.face-text-actions button{flex:1 1 auto}
+ .face-live-frame{height:auto;aspect-ratio:16/9;max-height:170px}
+}
+.face-dialog.face-dialog.ear-side-by-side{width:min(980px,calc(100vw - 40px));max-height:calc(100dvh - 20px)}
+.face-dialog.face-dialog.ear-side-by-side[open]{grid-template-columns:minmax(0,1.35fr) minmax(270px,.85fr);gap:12px 14px}
+@media(min-width:821px){
+ .refined-ui .face-dialog .face-live-frame{width:100%;max-width:calc(130px*var(--face-aspect,16/9));height:auto;max-height:130px;margin-inline:auto}
+}
+
+#face-action-mic{
+ display:grid;place-items:center;flex:0 0 42px;min-width:42px;min-height:42px;padding:0;color:var(--accent)
+}
+#face-action-mic svg{width:18px;height:18px}
+#face-action-mic[aria-pressed=true]{color:var(--red);border-color:currentColor;background:var(--panel-2)}
+#face-action-mic .face-mic-stop,#face-action-mic[aria-pressed=true] .face-mic-start{display:none}
+#face-action-mic[aria-pressed=true] .face-mic-stop{display:block}
+#face-voice-feedback{margin:-2px 0 9px}
+@media(max-width:480px){.face-action-form input{font-size:16px}}

@@ -43,7 +43,7 @@ MAX_INFLATION_CELLS = 400
 POSE_FIELDS = {'number': 'int', 'x': 'float', 'y': 'float', 'angle_radians': 'float'}
 SUPPORTED_TYPES = {'int', 'float', 'bool', 'string', 'str', 'pose'}
 ACTION_TYPES = {
-    'rotate': {'float'}, 'stop': {'bool'}, 'wait_time': {'float'}, 'threshold': {'float'},
+    'rotate': {'float'}, 'stop': {'bool'}, 'e_stop': {'bool'}, 'wait_time': {'float'}, 'threshold': {'float'},
     'change_map': {'str', 'string'}, 'speech': {'str', 'string'}, 'person_area': {'bool'},
     'manual': {'bool'}, 'initial_pose': {'pose'}, 'angle_degrees': {'float'},
 }
@@ -67,7 +67,7 @@ def validate_waypoints(document):
         for key in ('rotate', 'wait_time', 'threshold'):
             if key in row and not finite(row[key]):
                 raise ValueError(f'Waypoint {row["number"]}: {key} must be a finite number.')
-        for key in ('stop', 'person_area'):
+        for key in ('stop', 'e_stop', 'person_area'):
             if key in row and type(row[key]) is not bool:
                 raise ValueError(f'Waypoint {row["number"]}: {key} must be true or false.')
         for key in ('change_map', 'speech'):

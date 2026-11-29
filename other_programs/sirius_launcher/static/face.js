@@ -27,13 +27,15 @@
    </div><p class="face-feedback face-power-feedback" id="face-power-feedback" role="status" hidden></p>
    <div class="face-window-actions"><button type="button" id="face-focus">顔画面を表示</button><button type="button" id="face-launcher-focus">Launcher画面を表示</button><button type="button" id="face-refresh">状態を更新</button></div><p class="face-panel-note">NUCのモニター表示を切り替えます。顔画面の右上にマウスを寄せると戻るボタンが現れます。</p><p class="face-panel-note" id="face-switch-keys" hidden>NUCのキー：Ctrl + Alt + F で切り替え ／ Ctrl + Alt + W でLauncherへ</p></section>
    <section class="face-section face-expressions-section"><h3>表情・表示モード</h3><div id="face-expressions" class="face-expression-grid"></div><p class="face-panel-note">故障は表示演出です。「痛がる」は一時的な反応です。バッテリー表示はFace側の受信データを使い、未受信時は既定値になる場合があります。</p></section>
-   <section class="face-section face-action-section"><h3>行動指示</h3><div class="face-action-mode" role="group" aria-label="行動指示の方式"><button type="button" data-action-mode="llm" aria-pressed="true">LLM経由</button><button type="button" data-action-mode="nav" aria-pressed="false">LLMなし（直接）</button></div><form class="face-action-form" id="face-action-form"><input id="face-action-text" maxlength="200" placeholder="例：前に進んで / 左を向いて / 座標(4,2)にいって" aria-label="行動指示"><button type="submit" id="face-action-send">送信</button></form><div class="face-action-presets" id="face-action-presets"></div><p class="face-action-feedback" id="face-action-feedback" role="status" aria-live="polite"></p><p class="face-panel-note" id="face-action-note">LLM経由：自由な文章をLLMが解釈して行動します。</p></section>
+   <section class="face-section face-action-section"><h3>行動指示</h3><div class="face-action-mode" role="group" aria-label="行動指示の方式"><button type="button" data-action-mode="llm" aria-pressed="true">LLM経由</button><button type="button" data-action-mode="nav" aria-pressed="false">LLMなし（直接）</button></div><form class="face-action-form" id="face-action-form"><input id="face-action-text" maxlength="200" placeholder="例：前に進んで / 左を向いて / 座標(4,2)にいって" aria-label="行動指示"><button type="button" id="face-action-mic" aria-label="音声入力" aria-pressed="false" title="音声入力"><svg class="face-mic-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></svg><svg class="face-mic-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button><button type="submit" id="face-action-send">送信</button></form><p class="face-action-feedback" id="face-voice-feedback" role="status"></p><div class="face-action-presets" id="face-action-presets"></div><p class="face-action-feedback" id="face-action-feedback" role="status" aria-live="polite"></p><p class="face-panel-note" id="face-action-note">LLM経由：自由な文章をLLMが解釈して行動します。</p></section>
    <section class="face-section face-gaze-section"><h3>視線</h3><div class="face-gaze-grid" id="face-gaze"></div></section>
    <section class="face-section face-message-section"><h3>字幕・読み上げ</h3><textarea id="face-message" aria-label="字幕・読み上げ" maxlength="140" rows="2" placeholder="伝えたい短いメッセージ（140文字まで）"></textarea><div class="face-text-actions"><button type="button" id="face-subtitle">字幕を3秒表示</button><button type="button" id="face-speak">読み上げ</button><button type="button" id="face-clear-text">字幕を消す</button></div></section>
    <p class="face-feedback" id="face-feedback" role="status" aria-live="polite"></p><p class="face-panel-note">操作したときだけ、表情・視線・字幕を変更します。読み上げは現在の音声に割り込みます。</p>
    </div>`;
   document.body.append(dialog);
   const $=id=>document.getElementById(id);let state=null,busy=false,polling=false,lastPoll=0,actionMode='llm';
+  let speechPresets=[],speechPresetBusy=false;
+  let voiceInput=null,voiceStartTimer;
   try{actionMode=localStorage.getItem('sirius-face-action-mode')==='nav'?'nav':'llm';}catch(error){}
   function initCollapse(section,key,title){
    if(!section||section.dataset.collapsible==='1')return;
@@ -86,7 +88,7 @@
    section.prepend(head);section.append(body);
    let open=true;try{open=localStorage.getItem('sirius-face-collapse-'+key)!=='0';}catch(error){}
    function apply(){button.setAttribute('aria-expanded',String(open));body.hidden=!open;}
-   button.onclick=()=>{open=!open;apply();try{localStorage.setItem('sirius-face-collapse-'+key,open?'1':'0');}catch(error){}};
+   button.onclick=()=>{open=!open;apply();if(!open&&key==='action')cancelVoiceInput();try{localStorage.setItem('sirius-face-collapse-'+key,open?'1':'0');}catch(error){}};
    apply();
   }
   function saveWidgetOrder(){
@@ -110,7 +112,158 @@
    if(id==='face-power-feedback')feedback.hidden=!text;
   }
   function actionFeedback(text,bad=false){const el=$('face-action-feedback');if(!el)return;el.textContent=text;el.classList.toggle('error',bad);}
-  function paintActionMode(){const ready=!!(state&&state.connected&&state.speech_ready);for(const button of document.querySelectorAll('[data-action-mode]')){button.setAttribute('aria-pressed',String(button.dataset.actionMode===actionMode));button.disabled=busy;}const input=$('face-action-text'),send=$('face-action-send');if(input)input.disabled=busy||!ready;if(send)send.disabled=busy||!ready;for(const button of document.querySelectorAll('[data-action-preset]'))button.disabled=busy||!ready;const note=$('face-action-note');if(note)note.textContent=!ready?'SiriusFaceの指示APIへ接続すると送信できます。':actionMode==='nav'?'LLMなし（直接）：ナビゲーション側の指示パーサーへ送ります。':'LLM経由：自由な文章をLLMが解釈して行動します。';}
+  function speechPresetFeedback(text,bad=false){const el=$('face-speech-preset-feedback');if(!el)return;el.textContent=text;el.classList.toggle('error',bad);}
+  function paintSpeechPresetSave(){const button=$('face-speech-save');if(button)button.disabled=speechPresetBusy||!$('face-message').value.trim();}
+  function renderSpeechPresets(){
+   const list=$('face-speech-presets');if(!list)return;list.replaceChildren();
+   if(!speechPresets.length){const empty=document.createElement('p');empty.className='face-speech-preset-empty';empty.textContent='保存したセリフはありません';list.append(empty);return;}
+   for(const preset of speechPresets){
+    const row=document.createElement('div');row.className='face-speech-preset';
+    const label=document.createElement('span');label.className='face-speech-preset-text';label.tabIndex=0;label.title=preset.text;label.setAttribute('aria-label',preset.text);const labelText=document.createElement('span');labelText.textContent=preset.text;label.append(labelText);
+    const play=document.createElement('button');play.type='button';play.className='face-speech-preset-play';play.textContent='▶';play.title='このセリフを読み上げ';play.setAttribute('aria-label','「'+preset.text+'」を読み上げ');play.onclick=()=>{$('face-message').value=preset.text;paintSpeechPresetSave();textAction('speak');};
+    const edit=document.createElement('button');edit.type='button';edit.className='face-speech-preset-edit-button';edit.textContent='✎';edit.title='このセリフを編集';edit.setAttribute('aria-label','「'+preset.text+'」を編集');edit.onclick=()=>beginSpeechPresetEdit(preset,row);
+    const remove=document.createElement('button');remove.type='button';remove.className='face-speech-preset-remove';remove.textContent='×';remove.title='このセリフプリセットを削除';remove.setAttribute('aria-label','「'+preset.text+'」を削除');remove.onclick=()=>deleteSpeechPreset(preset);
+    row.append(label,play,edit,remove);list.append(row);
+   }
+  }
+  async function loadSpeechPresets(){
+   try{const response=await fetch('/api/face/speech-presets',{cache:'no-store',signal:AbortSignal.timeout(5000)});const data=await response.json();if(!response.ok)throw Error(data.error==='auth'?'Launcherへのログインが必要です':data.error||'セリフプリセットを取得できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();}
+   catch(error){if(error.name!=='AbortError')speechPresetFeedback('セリフプリセットを取得できません: '+error.message,true);}
+  }
+  async function saveSpeechPreset(){
+   if(speechPresetBusy)return;const text=$('face-message').value.trim();if(!text){speechPresetFeedback('保存するセリフを入力してください',true);$('face-message').focus();return;}
+   speechPresetBusy=true;paintSpeechPresetSave();speechPresetFeedback('保存中…');
+   try{const response=await fetch('/api/face/speech-presets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを保存できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを保存しました');}
+   catch(error){speechPresetFeedback(error.message,true);}
+   finally{speechPresetBusy=false;paintSpeechPresetSave();}
+  }
+  function beginSpeechPresetEdit(preset,row){
+   if(speechPresetBusy)return;
+   row.classList.add('editing');row.replaceChildren();
+   const form=document.createElement('form');form.className='face-speech-preset-editor';
+   const input=document.createElement('input');input.type='text';input.maxLength=140;input.value=preset.text;input.setAttribute('aria-label','セリフを編集');
+   const save=document.createElement('button');save.type='submit';save.className='face-speech-preset-save';save.textContent='保存';
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='face-speech-preset-cancel';cancel.textContent='取消';cancel.onclick=()=>renderSpeechPresets();
+   form.append(input,save,cancel);row.append(form);input.focus();input.select();
+   form.onsubmit=async event=>{
+    event.preventDefault();if(speechPresetBusy)return;const text=input.value.trim();if(!text){speechPresetFeedback('セリフを入力してください',true);input.focus();return;}
+    speechPresetBusy=true;speechPresetFeedback('保存中…');save.disabled=cancel.disabled=true;
+    try{const response=await fetch('/api/face/speech-presets/'+encodeURIComponent(preset.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを更新できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを更新しました');}
+    catch(error){speechPresetFeedback(error.message,true);save.disabled=cancel.disabled=false;input.focus();}
+    finally{speechPresetBusy=false;paintSpeechPresetSave();}
+   };
+  }
+  async function deleteSpeechPreset(preset){
+   if(speechPresetBusy||!confirm('「'+preset.text+'」をセリフプリセットから削除しますか？'))return;
+   speechPresetBusy=true;paintSpeechPresetSave();speechPresetFeedback('削除中…');
+   try{const response=await fetch('/api/face/speech-presets/'+encodeURIComponent(preset.id),{method:'DELETE',signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを削除できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを削除しました');}
+   catch(error){speechPresetFeedback(error.message,true);}
+   finally{speechPresetBusy=false;paintSpeechPresetSave();}
+  }
+  function paintActionMode(){
+   const ready=Boolean(state?.connected&&state.speech_ready);
+   for(const button of dialog.querySelectorAll('[data-action-mode]')){
+    button.setAttribute('aria-pressed',String(button.dataset.actionMode===actionMode));
+    button.disabled=busy;
+   }
+   const input=$('face-action-text'),mic=$('face-action-mic'),listening=Boolean(voiceInput);
+   input.disabled=busy;
+   input.readOnly=listening;
+   mic.disabled=busy;
+   mic.setAttribute('aria-pressed',String(listening));
+   mic.title=listening?'音声入力を停止':'音声入力';
+   $('face-action-send').disabled=busy||!ready||listening;
+   for(const button of dialog.querySelectorAll('[data-action-preset]'))button.disabled=busy||!ready||listening;
+   $('face-action-note').textContent=!ready?'SiriusFaceの指示APIへ接続すると送信できます。':
+    actionMode==='nav'?'LLMなし（直接）：ナビゲーション側の指示パーサーへ送ります。':'LLM経由：自由な文章をLLMが解釈して行動します。';
+  }
+  function voiceFeedback(text,error=false){
+   const feedback=$('face-voice-feedback');
+   feedback.textContent=text;
+   feedback.classList.toggle('error',error);
+  }
+  function finishVoiceInput(){
+   clearTimeout(voiceStartTimer);
+   voiceInput=null;
+   paintActionMode();
+  }
+  function cancelVoiceInput(){
+   const recognition=voiceInput;
+   if(!recognition)return;
+   finishVoiceInput();
+   try{recognition.abort();}catch(error){}
+   voiceFeedback('');
+  }
+  function toggleVoiceInput(){
+   if(busy)return;
+   if(voiceInput){
+    try{voiceInput.stop();voiceFeedback('認識結果を確定中…');}
+    catch(error){cancelVoiceInput();}
+    return;
+   }
+   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+   const input=$('face-action-text');
+   const keyboardHint='キーボードの音声入力（マイク）も使えます。';
+   if(!window.isSecureContext||!Recognition){
+    input.focus();
+    voiceFeedback(!window.isSecureContext?'ブラウザの音声入力はHTTPSで使えます。'+keyboardHint:
+     'このブラウザではマイクボタンを使えません。'+keyboardHint,true);
+    return;
+   }
+   try{
+    const recognition=new Recognition();
+    recognition.lang='ja-JP';
+    recognition.continuous=false;
+    recognition.interimResults=true;
+    let finalText='';
+    recognition.onstart=()=>{
+     if(voiceInput!==recognition)return;
+     clearTimeout(voiceStartTimer);
+     voiceFeedback('聞き取り中…');
+    };
+    recognition.onresult=event=>{
+     if(voiceInput!==recognition)return;
+     const results=Array.from(event.results);
+     finalText=results.filter(result=>result.isFinal).map(result=>result[0].transcript).join('').trim();
+     const preview=results.map(result=>result[0].transcript).join('').trim();
+     if(preview)voiceFeedback('認識中：'+preview.slice(0,input.maxLength));
+    };
+    recognition.onerror=event=>{
+     if(voiceInput!==recognition)return;
+     finishVoiceInput();
+     const errors={
+      'not-allowed':'マイクへのアクセスを許可してください。',
+      'service-not-allowed':'このブラウザでは音声認識を利用できません。',
+      'audio-capture':'使えるマイクが見つかりません。',
+      'no-speech':'音声を聞き取れませんでした。もう一度お試しください。',
+      'network':'音声認識サービスに接続できませんでした。',
+     };
+     voiceFeedback((errors[event.error]||'音声認識を完了できませんでした。')+keyboardHint,true);
+    };
+    recognition.onend=()=>{
+     if(voiceInput!==recognition)return;
+     finishVoiceInput();
+     if(!dialog.open||document.hidden)return;
+     if(finalText){
+      input.value=finalText.slice(0,input.maxLength);
+      voiceFeedback('入力しました。内容を確認して送信してください。');
+     }else voiceFeedback('音声を聞き取れませんでした。'+keyboardHint,true);
+    };
+    voiceInput=recognition;
+    paintActionMode();
+    voiceFeedback('マイクを準備中…');
+    voiceStartTimer=setTimeout(()=>{
+     if(voiceInput!==recognition)return;
+     cancelVoiceInput();
+     voiceFeedback('マイクを開始できませんでした。'+keyboardHint,true);
+    },15000);
+    recognition.start();
+   }catch(error){
+    cancelVoiceInput();
+    input.focus();
+    voiceFeedback('マイクを開始できませんでした。'+keyboardHint,true);
+   }
+  }
   function paint(){if(!state)return;window.siriusFaceState=state;window.dispatchEvent(new CustomEvent('sirius:face-state',{detail:state}));const s=state,summary=s.connected?'接続済み':s.error?'接続を確認できません':s.starting?'起動中…':s.running?'起動中・API待ち':'未起動';
    $('face-card-summary').textContent=summary;$('face-status-text').textContent=s.error||summary;$('face-card-light').classList.toggle('connected',s.connected);
    $('face-card-expression').textContent='表情 '+(s.connected?(names[s.expression]||s.expression||'—'):'—');
@@ -161,7 +314,11 @@
   $('face-subtitle').onclick=()=>textAction('subtitle');$('face-speak').onclick=()=>textAction('speak');$('face-clear-text').onclick=()=>send('clear_text');
   for(const[key,label,instruction]of ACTION_PRESETS){const b=document.createElement('button');b.type='button';b.className='face-action-preset';b.dataset.actionPreset=key;b.textContent=label;b.title=instruction;b.onclick=()=>sendInstruction(actionMode,instruction);$('face-action-presets').append(b);}
   for(const b of document.querySelectorAll('[data-action-mode]'))b.onclick=()=>setActionMode(b.dataset.actionMode);
-  $('face-action-form').onsubmit=e=>{e.preventDefault();sendInstruction(actionMode,$('face-action-text').value);};
+  $('face-action-mic').onclick=toggleVoiceInput;
+  $('face-action-form').onsubmit=e=>{e.preventDefault();if(!$('face-action-send').disabled)sendInstruction(actionMode,$('face-action-text').value);};
+  dialog.addEventListener('close',cancelVoiceInput);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelVoiceInput();});
+  window.addEventListener('pagehide',cancelVoiceInput);
   initCollapse(document.querySelector('.face-status-area'),'status','接続・画面');
   initCollapse(document.querySelector('.face-expressions-section'),'expressions','表情・表示モード');
   initCollapse(document.querySelector('.face-action-section'),'action','行動指示');

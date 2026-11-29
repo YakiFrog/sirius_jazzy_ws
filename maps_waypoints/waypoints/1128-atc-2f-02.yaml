@@ -1,0 +1,16 @@
+format_version: '1.0'
+waypoints:
+- number: 1
+  x: 99.43497958187355
+  y: 2.218396113248417
+  angle_radians: -0.2449818944021623
+  e_stop: true
+- number: 2
+  x: 100.84273797639887
+  y: 1.8269483603813228
+  angle_radians: 0
+  e_stop: false
+- number: 3
+  x: 100.0788858234333
+  y: -0.13109518665723385
+  angle_radians: -2.245534589443376

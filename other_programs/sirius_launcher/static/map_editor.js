@@ -216,8 +216,8 @@
             <div class="me-fields" id="me-pose"></div>
             <div id="me-arrival-editor">
               <h3>Arrival Actions</h3>
-              <div class="me-fields" id="me-actions"></div>
               <div id="me-pose-actions"></div>
+              <div class="me-fields" id="me-actions"></div>
               <button type="button" class="me-sidebar-action hbtn" id="me-delete">${sidebarAction('trash', 'Delete Waypoint')}</button>
             </div>
           </div>
@@ -266,12 +266,65 @@
   const layerContext = layerBuffer.getContext('2d');
   const defaultFormat = {version: '1.0', format: {
     number: 'int', x: 'float', y: 'float', angle_radians: 'float', rotate: 'float', stop: 'bool',
-    wait_time: 'float', change_map: 'string', threshold: 'float', initial_pose: 'pose',
+    e_stop: 'bool', wait_time: 'float', change_map: 'string', threshold: 'float', initial_pose: 'pose',
     speech: 'string', person_area: 'bool', manual: 'bool',
   }};
   const poseKeys = new Set(['number', 'x', 'y', 'angle_radians', 'angle_degrees']);
   const actionDefaults = {rotate: 0, stop: false, wait_time: 0, change_map: '',
     threshold: -1, initial_pose: null, speech: '', person_area: false, manual: false};
+  const actionHelp = {
+    change_map: {
+      description: '到達時に地図を切り替えます。切替先と同名・同じ相対階層のウェイポイントYAMLがあれば、そのルートを読み込み、先頭WPで初期位置を設定します。通常は先頭WPの向きも使います。「現在の向きを維持」を有効にすると、切替前の向きを引き継ぎます。',
+      example: 'change_map: 15F-1126-2',
+      usage: '建物の別フロアへ移る地点で、Choose Mapから切替先の地図を選びます。',
+    },
+    rotate: {
+      description: 'ルート形式に残っている回転用の項目です。現在の mv_goal は値を読み込みますが、到達時の旋回には使いません。',
+      example: 'rotate: 0.0',
+      usage: '通常は空欄のままにします。地図上のWPの向きは Heading (°) で設定します。',
+    },
+    stop: {
+      description: '到達時にNav2の走行を一時停止します。SiriusFaceの「行動指示」で「LLMなし（直接）」を選び、「再開して」と送ると、llm_goal が次のWPへの再開を指示します。ターミナルからは、mv_goalと同じROSドメインで下のコマンドを使います。/stop=false は電子緊急停止の解除です。YAMLの stop: false は、このWPで一時停止しない設定です。',
+      example: 'stop: true',
+      usage: 'ドアの手前で停止し、人が開けたあとに走行を再開します。',
+      command: "ros2 topic pub --once /nav_control std_msgs/msg/String '{data: resume}'",
+    },
+    e_stop: {
+      description: '到達時に電子緊急停止のONまたはOFFを要求します。OFFはRoboteqの最新状態がONの場合に送信します。空欄なら電子緊急停止の状態を変更しません。',
+      example: 'e_stop: true',
+      usage: '手押しに切り替える地点で電子緊急停止をONにします。',
+    },
+    wait_time: {
+      description: '到達時に指定した秒数だけ待機してから、ルートの走行を続けます。',
+      example: 'wait_time: 5.0',
+      usage: '案内地点で5秒間停止し、その後に次のWPへ進みます。',
+    },
+    threshold: {
+      description: 'WPまでの直線距離がこの値（m）未満になると到達扱いになります。空欄または -1 は起動時の設定を使います（既定2.0 m）。停止、電子緊急停止、待機、人物探索、初期位置設定、地図切り替えが付いたWPは0.5 m固定です。',
+      example: 'threshold: 0.3',
+      usage: '坂の境目の直後に置いた通過WPで、手前から次のWPに切り替わるのを防ぎます。',
+    },
+    speech: {
+      description: '到達時に入力した文章を1回だけ音声用トピックへ送ります。SiriusFaceなどの音声連携が受け取ると読み上げます。',
+      example: 'speech: "こちらで少々お待ちください"',
+      usage: '受付の前に着いたときに、案内を読み上げます。',
+    },
+    person_area: {
+      description: '人物探索エリアへの到達を通知し、明示的な再開指示まで走行を停止します。',
+      example: 'person_area: true',
+      usage: '人物探索を行う地点で待機し、探索側から再開指示を受けて次のWPへ進みます。',
+    },
+    manual: {
+      description: '手動で記録・配置したWPを示す目印です。到達時の追加動作はありません。',
+      example: 'manual: true',
+      usage: '自動記録したルートに、人があとから追加したWPを見分けやすくします。',
+    },
+    initial_pose: {
+      description: '到達後、現在の地図上で自己位置を再設定します。対象WPの位置を選べます。「現在の向きを維持」を有効にすると位置だけを再設定します。',
+      example: 'initial_pose:\n  x: 0.35\n  y: 0.15\n  yaw_mode: current',
+      usage: '周回の終点で、位置だけを先頭WPに合わせ、到着時の車体の向きを維持します。',
+    },
+  };
   const actionColors = {configured: '#ff0000', manual: '#00aa00', badge: '#323232'};
   const costDefaults = {inflation_radius: 0.75, cost_scaling: 3.0, inscribed_radius: 0.35,
     occupied_thresh: 0.65, negate: 0};
@@ -387,11 +440,19 @@
   }
 
   function field(container, label, value, change, options = {}) {
-    const wrapper = node('label');
-    wrapper.append(node('span', label));
+    const wrapper = options.help ? node('div', '', 'me-action-field') : node('label');
     const input = node(options.type === 'bool' ? 'select' : 'input');
+    if (options.help) {
+      input.id = 'me-action-input-' + options.key;
+      const title = node('label', label);
+      title.htmlFor = input.id;
+      wrapper.append(actionHeading(title, options.key, options.typeHint));
+    } else {
+      wrapper.append(node('span', label));
+    }
     if (options.type === 'bool') {
-      for (const [key, title] of [['', options.typeHint || 'Unset'], ['true', 'true'], ['false', 'false']]) {
+      const choices = options.choices || [['', options.typeHint || 'Unset'], ['true', 'true'], ['false', 'false']];
+      for (const [key, title] of choices) {
         const option = node('option', title);
         option.value = key;
         input.append(option);
@@ -427,9 +488,39 @@
     return input;
   }
 
-  function waypointActions(waypoint) {
+  function actionHeading(title, key, type) {
+    const header = node('div', '', 'me-action-heading');
+    const button = node('button', '', 'me-action-info');
+    const icon = node('span', 'i');
+    icon.setAttribute('aria-hidden', 'true');
+    button.append(icon);
+    button.type = 'button';
+    button.setAttribute('aria-label', title.textContent + 'の説明と使用例');
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.onclick = () => {
+      const example = {int: '1', float: '1.5', bool: 'true', string: '"入力例"', pose: '{x: 0.0, y: 0.0, yaw: 0.0}'}[type];
+      const help = Object.hasOwn(actionHelp, key) ? actionHelp[key] : {
+        description: `Format Editorで追加した独自の項目です。入力型は ${type} です。到達時の動作は、この項目を読み取る走行プログラムで定義します。`,
+        example: `${key}: ${example ?? '"入力例"'}`,
+        usage: '走行プログラム側が対応する項目名と値を指定します。',
+      };
+      el('me-action-help-title').textContent = title.textContent;
+      el('me-action-help-description').textContent = help.description;
+      el('me-action-help-example').textContent = help.example;
+      el('me-action-help-usage').textContent = help.usage;
+      const command = el('me-action-help-command');
+      command.textContent = help.command ?? '';
+      command.parentElement.hidden = !help.command;
+      actionHelpDialog.showModal();
+    };
+    header.append(title, button);
+    return header;
+  }
+
+  function waypointActions(waypoint, includeManual = false) {
     return Object.entries(waypoint).filter(([key, value]) =>
       !poseKeys.has(key) && value != null && value !== actionDefaults[key]
+      && (includeManual || key !== 'manual')
       && (typeof value !== 'string' || value.trim() !== ''));
   }
 
@@ -451,10 +542,14 @@
       const details = node('dl', '', 'me-summary-list');
       details.append(node('dt', 'Coordinates'), node('dd', waypoint.x.toFixed(3) + ', ' + waypoint.y.toFixed(3) + ' m'),
         node('dt', 'Heading'), node('dd', waypoint.angle_radians.toFixed(3) + ' rad'));
+      if (waypoint.manual === true) details.append(node('dt', '記録方法'), node('dd', '手動記録'));
       summary.append(details, node('h3', 'Arrival Actions'));
       const actions = node('dl', '', 'me-summary-list');
       for (const [key, value] of waypointActions(waypoint)) {
-        actions.append(node('dt', key), node('dd', typeof value === 'object' ? JSON.stringify(value) : String(value)));
+        const label = key === 'e_stop' ? '電子緊急停止 (e_stop)' : key;
+        const display = key === 'e_stop' ? (value ? 'ON' : 'OFF') :
+          typeof value === 'object' ? JSON.stringify(value) : String(value);
+        actions.append(node('dt', label), node('dd', display));
       }
       summary.append(actions.childElementCount ? actions : node('p', 'No configured actions.', 'me-hint'));
       return;
@@ -462,11 +557,12 @@
     const pose = el('me-pose');
     pose.replaceChildren();
     const bind = (key, value) => {
+      const hadMapChange = Boolean(draft.change_map);
       if (value === undefined) delete draft[key];
       else draft[key] = value;
-      if (key === 'change_map') {
-        const initial = el('me-initial');
-        if (initial) initial.disabled = Boolean(value);
+      if (key === 'change_map' && hadMapChange !== Boolean(value)) {
+        if (!value && draft.initial_pose?.position_mode === 'first_waypoint') delete draft.initial_pose;
+        renderInspector();
       }
       draw();
     };
@@ -479,52 +575,67 @@
 
     const actions = el('me-actions');
     actions.replaceChildren();
-    const format = Object.entries(state.format.format);
-    for (const [key, type] of format) {
-      if (poseKeys.has(key) || key === 'initial_pose') continue;
-      const numeric = type === 'int' || type === 'float';
-      const value = draft[key];
-      const mapChange = key === 'change_map' && type === 'string';
-      const group = mapChange ? node('div', '', 'me-change-map') : actions;
-      const input = field(group, key, type === 'pose' && value != null ? JSON.stringify(value) : value, item => bind(key, item),
-        {type: numeric ? 'number' : type === 'bool' ? 'bool' : 'text', key, optional: true, integer: type === 'int',
-          typeHint: type, json: type === 'pose', disabled: key === 'change_map' && draft.initial_pose != null});
-      if (mapChange) {
-        const choose = node('button', 'Choose Map', 'hbtn');
-        choose.type = 'button';
-        choose.disabled = input.disabled;
-        choose.onclick = () => pick('change-map', undefined, name => {
-          if (state.draft !== draft || draft.initial_pose != null) return;
-          input.value = name;
-          bind(key, name);
-        });
-        group.append(choose, node('p',
-          'If a waypoint YAML matches this name, the route switches automatically and its first waypoint sets the initial position and heading.', 'me-hint'));
-        actions.append(group);
-      }
-    }
-    const structured = el('me-pose-actions');
-    structured.replaceChildren();
-    if (state.format.format.initial_pose !== 'pose') return;
-    const initial = draft.initial_pose;
-    const checkbox = (id, label, checked, disabled, change) => {
+    field(actions, '電子緊急停止 (e_stop)', draft.e_stop, value => bind('e_stop', value), {
+      key: 'e_stop', type: 'bool', optional: true, help: true,
+      choices: [['', '変更しない'], ['true', 'ON'], ['false', 'OFF（現在ONの場合）']],
+    });
+    const checkbox = (container, id, label, checked, change) => {
       const wrapper = node('label', '', 'me-checkbox');
       const input = node('input');
       input.type = 'checkbox';
       input.id = id;
       input.checked = checked;
-      input.disabled = disabled;
       input.onchange = () => { change(input.checked); renderInspector(); };
       wrapper.append(input, label);
-      structured.append(wrapper);
+      container.append(wrapper);
     };
-    checkbox('me-initial', 'initial_pose', Boolean(initial), Boolean(draft.change_map), enabled => {
+    const format = Object.entries({change_map: 'string', ...state.format.format});
+    for (const [key, type] of format) {
+      if (poseKeys.has(key) || key === 'initial_pose' || key === 'e_stop') continue;
+      const numeric = type === 'int' || type === 'float';
+      const value = draft[key];
+      const mapChange = key === 'change_map';
+      const group = mapChange ? node('div', '', 'me-change-map') : actions;
+      const positionOnly = draft.initial_pose?.position_mode === 'first_waypoint';
+      const input = field(group, key === 'manual' ? '手動記録 (manual)' : key,
+        type === 'pose' && value != null ? JSON.stringify(value) : value, item => bind(key, item),
+        {type: numeric ? 'number' : type === 'bool' ? 'bool' : 'text', key, optional: true, integer: type === 'int',
+          typeHint: type, json: type === 'pose', help: true, disabled: mapChange && draft.initial_pose != null && !positionOnly});
+      if (mapChange) {
+        const choose = node('button', 'Choose Map', 'hbtn');
+        choose.type = 'button';
+        choose.disabled = input.disabled;
+        choose.onclick = () => pick('change-map', undefined, name => {
+          if (state.draft !== draft) return;
+          input.value = name;
+          bind(key, name);
+        });
+        group.append(choose);
+        const options = node('div', '', 'me-change-map-options');
+        if (value) {
+          checkbox(options, 'me-map-keep-heading', '切り替え時に現在の向きを維持', positionOnly, enabled => {
+            if (enabled) draft.initial_pose = {position_mode: 'first_waypoint', yaw_mode: 'current'};
+            else delete draft.initial_pose;
+          });
+        }
+        if (input.disabled) options.append(node('p', '地図を選ぶには、到達後の初期位置設定をオフにしてください。', 'me-hint'));
+        if (options.childElementCount) group.append(options);
+        actions.append(group);
+      }
+    }
+    const structured = el('me-pose-actions');
+    structured.replaceChildren();
+    structured.hidden = Boolean(draft.change_map);
+    if (structured.hidden) return;
+    structured.append(actionHeading(node('h4', 'Initial Pose'), 'initial_pose', 'pose'));
+    const initial = draft.initial_pose;
+    checkbox(structured, 'me-initial', '到達後に初期位置を設定', Boolean(initial), enabled => {
       if (enabled) draft.initial_pose = {x: draft.x, y: draft.y, yaw: draft.angle_radians};
       else delete draft.initial_pose;
     });
     if (!initial) return;
     const keepHeading = initial.yaw_mode === 'current';
-    checkbox('me-keep-heading', 'Keep current heading', keepHeading, false, enabled => {
+    checkbox(structured, 'me-keep-heading', '現在の向きを維持', keepHeading, enabled => {
       if (enabled) initial.yaw_mode = 'current';
       else {
         initial.yaw_mode = 'fixed';
@@ -533,19 +644,39 @@
     });
     const initialPose = node('div', '', 'me-fields');
     structured.append(initialPose);
-    field(initialPose, 'Initial X (m)', initial.x, value => { initial.x = value; }, {type: 'number', key: 'initial-x'});
-    field(initialPose, 'Initial Y (m)', initial.y, value => { initial.y = value; }, {type: 'number', key: 'initial-y'});
-    if (!keepHeading) field(initialPose, 'Initial heading (°)', degrees(initial.yaw),
-      value => { initial.yaw = radians(value); }, {type: 'number', key: 'initial-yaw'});
-    const copy = node('button', 'Use Waypoint Pose', 'hbtn');
-    copy.type = 'button';
-    copy.onclick = () => {
-      initial.x = draft.x;
-      initial.y = draft.y;
-      if (!keepHeading) initial.yaw = draft.angle_radians;
-      renderInspector();
+    const targetLabel = node('label', '', 'me-initial-target');
+    const target = node('select');
+    const placeholder = node('option', 'ウェイポイントを選択');
+    placeholder.value = '';
+    placeholder.disabled = true;
+    target.append(placeholder);
+    const waypoints = rows();
+    const poseAt = index => index === state.selected ? draft : waypoints[index];
+    let matchingWaypoint = '';
+    for (const [index, waypoint] of waypoints.entries()) {
+      const option = node('option', `WP ${waypoint.number}`);
+      option.value = String(index);
+      target.append(option);
+      const pose = poseAt(index);
+      if (matchingWaypoint === '' && pose.x === initial.x && pose.y === initial.y &&
+          (keepHeading || pose.angle_radians === initial.yaw)) matchingWaypoint = option.value;
+    }
+    target.value = matchingWaypoint;
+    targetLabel.append(node('span', '初期位置に使うウェイポイント'), target);
+    initialPose.append(targetLabel);
+    const xInput = field(initialPose, '初期位置 X (m)', initial.x, value => { initial.x = value; target.value = ''; }, {type: 'number', key: 'initial-x'});
+    const yInput = field(initialPose, '初期位置 Y (m)', initial.y, value => { initial.y = value; target.value = ''; }, {type: 'number', key: 'initial-y'});
+    const yawInput = keepHeading ? null : field(initialPose, '初期の向き (°)', degrees(initial.yaw),
+      value => { initial.yaw = radians(value); target.value = ''; }, {type: 'number', key: 'initial-yaw'});
+    target.onchange = () => {
+      const waypoint = poseAt(Number(target.value));
+      xInput.value = initial.x = waypoint.x;
+      yInput.value = initial.y = waypoint.y;
+      if (yawInput) {
+        initial.yaw = waypoint.angle_radians;
+        yawInput.value = degrees(initial.yaw);
+      }
     };
-    structured.append(copy);
   }
 
   function leaveWaypointEdit() {
@@ -792,7 +923,16 @@
       button.type = 'button';
       button.dataset.index = index;
       button.setAttribute('aria-pressed', String(state.selected === index));
-      button.append(node('strong', String(waypoint.number).padStart(2, '0')),
+      const actions = waypointActions(waypoint);
+      const number = node('span', '', 'me-waypoint-number');
+      number.append(node('strong', String(waypoint.number).padStart(2, '0')));
+      if (actions.length) {
+        button.dataset.action = waypoint.manual === true ? 'manual' : 'configured';
+        const badge = node('span', actions.length === 1 ? 'Action' : `Actions ${actions.length}`, 'me-waypoint-action');
+        badge.title = actions.map(([key]) => key).join(', ');
+        number.append(badge);
+      }
+      button.append(number,
         node('span', '(' + waypoint.x.toFixed(2) + ', ' + waypoint.y.toFixed(2) + ')'),
         node('span', waypoint.angle_radians.toFixed(2) + ' rad', 'muted'));
       button.title = 'Double-click to move · Triple-click to rotate';
@@ -1144,7 +1284,7 @@
       const extent = Math.max(30, radius + 3 + 12 * arrowScale);
       if (point.x < -extent || point.x > width + extent || point.y < -extent || point.y > height + extent) return;
       const waypoint = waypoints[index];
-      const actionCount = waypointActions(waypoint).length;
+      const actionCount = waypointActions(waypoint, true).length;
       const markerColor = actionCount ? (waypoint.manual === true ? actionColors.manual : actionColors.configured)
         : appearance.waypointColor;
       const showLabel = selected || !labels.some(label =>
@@ -1767,6 +1907,21 @@
     button.onclick = () => dialog.close();
     return button;
   }
+
+  const actionHelpDialog = node('dialog', '', 'me-dialog me-action-help');
+  actionHelpDialog.setAttribute('aria-labelledby', 'me-action-help-title');
+  actionHelpDialog.innerHTML = `
+    <h2 id="me-action-help-title"></h2>
+    <p id="me-action-help-description"></p>
+    <h3>使用例</h3>
+    <p id="me-action-help-usage"></p>
+    <pre><code id="me-action-help-example"></code></pre>
+    <pre aria-label="再開コマンド" hidden><code id="me-action-help-command"></code></pre>`;
+  const closeActionHelp = closeButton(actionHelpDialog);
+  closeActionHelp.textContent = '閉じる';
+  closeActionHelp.autofocus = true;
+  actionHelpDialog.append(closeActionHelp);
+  document.body.append(actionHelpDialog);
 
   async function loadMapAssets(path, expectedLayer) {
     const map = await get('/api/map-editor/map', path);
