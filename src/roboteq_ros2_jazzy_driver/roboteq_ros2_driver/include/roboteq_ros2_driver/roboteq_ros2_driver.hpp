@@ -118,6 +118,18 @@ class Roboteq : public rclcpp::Node
   double estop_recovery_voltage{};
   double estop_telemetry_timeout{};
   int estop_debounce_count{};
+  // 低電圧時のソフト停止。いきなり!G 0にせず、目標車輪速度を
+  // low_voltage_stop_decel で0までランプしてから停止する。
+  bool low_voltage_stop_active_{false};
+  bool low_voltage_estop_{false};
+  bool resume_ramp_active_{false};
+  double limited_target_right_{0.0};
+  double limited_target_left_{0.0};
+  double low_voltage_confirm_time{};
+  double low_voltage_stop_decel{};
+  double low_voltage_hard_voltage{};
+  double estop_recovery_hold{};
+  double estop_resume_accel{};
   rclcpp::Time last_telemetry_time_{0, 0, RCL_ROS_TIME};
   bool has_last_telemetry_time_{false};
 

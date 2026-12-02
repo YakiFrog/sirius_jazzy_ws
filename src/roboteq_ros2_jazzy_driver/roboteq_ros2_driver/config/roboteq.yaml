@@ -52,7 +52,19 @@ roboteq_ros2_driver:
     estop_min_voltage: 10.5    # この値未満でe-stop扱い(0=無効)
     estop_recovery_voltage: 12.0 # この値以上で復帰(0=min+0.5)
     estop_telemetry_timeout: 0.0 # テレメトリ途絶[s]をe-stop扱い(0=無効)。例: 0.5
-    estop_debounce_count: 5    # 連続何回で確定するか(100Hz検知 → 5で約50ms)
+    estop_debounce_count: 5    # フォルト/テレメトリ途絶の確定回数(100Hz検知 → 5で約50ms)
+    # 低電圧だけは短いサグで止まらないよう時間で確定する。
+    # 0.30s未満の電圧ディップは無視し、それ以上続いた場合だけ停止する。
+    low_voltage_confirm_time: 0.30 # 低電圧確定時間[s]
+    # 低電圧停止をいきなり!G 0にせず、この減速度で目標速度を0までランプする。
+    # 0で無効(従来の即時停止)。物理E-stop/MDフォルトはこの設定に関係なく即時停止。
+    low_voltage_stop_decel: 0.80   # m/s^2
+    # これ未満は危険なので、確認時間を待たず即時ハード停止する。
+    low_voltage_hard_voltage: 9.0  # V
+    # 低電圧停止後、電圧が復帰してから再発進まで待つ時間。
+    estop_recovery_hold: 0.50      # s
+    # 再発進時の加速度上限。停止後のガタン・再加速ショックを抑える。
+    estop_resume_accel: 0.60       # m/s^2
     speed_scale: 0.52 # 速度指令のスケーリング係数: 0.50 でほぼ司令した通りの速度になる
     # 55% はやすぎる
     # 45% おそすぎる

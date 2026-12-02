@@ -65,6 +65,11 @@ float64 md_output_age_ch2
 bool software_estop
 bool hardware_estop
 bool estop_active
+# Low-voltage soft stop: target speeds are ramped to zero instead of cut instantly.
+bool low_voltage_stop_active
+bool low_voltage_estop
+float64 limited_target_speed_right
+float64 limited_target_speed_left
 uint32 latched_stop_reason_mask
 string[] latched_stop_reasons
 # Most recent stop event, captured before issuing the MD emergency-stop command.

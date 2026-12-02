@@ -151,6 +151,13 @@ Roboteq::Roboteq() : Node("roboteq_ros2_driver")
     estop_recovery_voltage = this->declare_parameter("estop_recovery_voltage", 0.0);
     estop_telemetry_timeout = this->declare_parameter("estop_telemetry_timeout", 0.0);  // 0=無効
     estop_debounce_count = this->declare_parameter("estop_debounce_count", 3);
+    // 低電圧時のソフト停止。0.3s未満の電圧サグでは止めず、
+    // それ以上続く場合だけ目標速度をランプして停止する。
+    low_voltage_confirm_time = this->declare_parameter("low_voltage_confirm_time", 0.30);
+    low_voltage_stop_decel = this->declare_parameter("low_voltage_stop_decel", 0.80);
+    low_voltage_hard_voltage = this->declare_parameter("low_voltage_hard_voltage", 9.0);
+    estop_recovery_hold = this->declare_parameter("estop_recovery_hold", 0.50);
+    estop_resume_accel = this->declare_parameter("estop_resume_accel", 0.60);
 
     starttime = 0;
     hstimer = 0;
@@ -297,6 +304,11 @@ void Roboteq::update_parameters()
     this->get_parameter("estop_recovery_voltage", estop_recovery_voltage);
     this->get_parameter("estop_telemetry_timeout", estop_telemetry_timeout);
     this->get_parameter("estop_debounce_count", estop_debounce_count);
+    this->get_parameter("low_voltage_confirm_time", low_voltage_confirm_time);
+    this->get_parameter("low_voltage_stop_decel", low_voltage_stop_decel);
+    this->get_parameter("low_voltage_hard_voltage", low_voltage_hard_voltage);
+    this->get_parameter("estop_recovery_hold", estop_recovery_hold);
+    this->get_parameter("estop_resume_accel", estop_resume_accel);
     if (closed_loop && !prev_closed_loop) {
         cl_integral_r_ = 0.0;
         cl_integral_l_ = 0.0;
@@ -417,6 +429,9 @@ void Roboteq::reset_closed_loop_state()
     filtered_duty_l_ = 0.0;
     last_duty_r_ = 0.0;
     last_duty_l_ = 0.0;
+    limited_target_right_ = 0.0;
+    limited_target_left_ = 0.0;
+    resume_ramp_active_ = false;
     actual_right_speed_ = 0.0;
     actual_left_speed_ = 0.0;
     control_diagnostics_ = DriveDiagnostics();
@@ -432,6 +447,9 @@ void Roboteq::update_estop_state()
     // 状態遷移時は必ず閉ループ状態をリセットする。
     reset_closed_loop_state();
     if (active) {
+        // ソフト停止中に別のE-stop（/stop、MDフォルト等）が入った場合は
+        // 即時停止を優先し、低電圧ランプ状態を解除する。
+        low_voltage_stop_active_ = false;
         safe_serial_write("!G 1 0\r");
         safe_serial_write("!G 2 0\r");
         RCLCPP_WARN(
@@ -440,6 +458,9 @@ void Roboteq::update_estop_state()
             "motor command zeroed",
             software_estop_ ? 1 : 0, hardware_estop_ ? 1 : 0);
     } else {
+        // 停止解除後は0から指令速度までランプして再発進する。
+        // reset_closed_loop_state() が limited_target_* を0にしている。
+        resume_ramp_active_ = true;
         RCLCPP_INFO(this->get_logger(), "E-STOP released: closed-loop state reset");
     }
 }
@@ -456,13 +477,16 @@ void Roboteq::check_hardware_estop()
         }
     }
     const rclcpp::Time now = this->get_clock()->now();
-    bool bad = false;
+    bool fault_bad = false;
+    bool low_voltage_bad = false;
+    bool severe_low_voltage = false;
+    bool telemetry_bad = false;
     uint32_t reason = 0;
     {
         std::lock_guard<std::mutex> lock(telemetry_mutex_);
         if (estop_detect_fault && telemetry_valid_ &&
             (tel_fault_flags_ & estop_ff_mask) != 0) {
-            bad = true;
+            fault_bad = true;
             // !EX from our own software also sets FF16: do not call that a new MD fault.
             if ((tel_fault_flags_ & estop_ff_mask & (software_estop_ ? ~16 : ~0)) != 0) {
                 reason |= DriveDiagnostics::STOP_MD_FAULT;
@@ -474,22 +498,25 @@ void Roboteq::check_hardware_estop()
                 ? estop_recovery_voltage
                 : (estop_min_voltage + 0.5);
             if (!hardware_estop_ && tel_voltage_ < estop_min_voltage) {
-                bad = true;
+                low_voltage_bad = true;
+                severe_low_voltage = (low_voltage_hard_voltage > 1e-6 &&
+                                      tel_voltage_ < low_voltage_hard_voltage);
                 reason |= DriveDiagnostics::STOP_LOW_VOLTAGE;
             } else if (hardware_estop_ && tel_voltage_ < recover) {
-                bad = true;
+                low_voltage_bad = true;
                 reason |= DriveDiagnostics::STOP_LOW_VOLTAGE;
             }
         }
         if (estop_telemetry_timeout > 1e-6 && has_last_telemetry_time_) {
             const double age = (now - last_telemetry_time_).seconds();
             if (age > estop_telemetry_timeout) {
-                bad = true;
+                telemetry_bad = true;
                 reason |= DriveDiagnostics::STOP_TELEMETRY_TIMEOUT;
             }
         }
     }
 
+    const bool bad = fault_bad || low_voltage_bad || telemetry_bad;
     if (bad) {
         ++estop_bad_count_;
         estop_good_count_ = 0;
@@ -498,24 +525,90 @@ void Roboteq::check_hardware_estop()
         estop_bad_count_ = 0;
     }
 
-    const int need = (estop_debounce_count > 1) ? estop_debounce_count : 1;
+    const int fault_need = (estop_debounce_count > 1) ? estop_debounce_count : 1;
+    const int low_voltage_need = std::max(1, static_cast<int>(std::lround(
+        std::max(0.0, low_voltage_confirm_time) * 100.0)));
+    const int hard_low_voltage_need = std::max(1, std::min(fault_need, 3));
+    const int recovery_need = std::max(fault_need, static_cast<int>(std::lround(
+        std::max(0.0, estop_recovery_hold) * 100.0)));
     const bool prev = hardware_estop_;
-    if (!hardware_estop_ && estop_bad_count_ >= need) {
-        if (reason != 0) {
-            record_stop_event(reason);
-        }
+
+    // ソフト停止中に、さらに危険な低電圧またはMDフォルトが来たら即ハード停止する。
+    if (low_voltage_stop_active_ &&
+        (((fault_bad || telemetry_bad) && estop_bad_count_ >= fault_need) ||
+         (severe_low_voltage && estop_bad_count_ >= hard_low_voltage_need))) {
+        record_stop_event(reason);
+        low_voltage_stop_active_ = false;
         hardware_estop_ = true;
+        low_voltage_estop_ = true;
+        estop_bad_count_ = 0;
+        estop_good_count_ = 0;
         if (estop_latch_hardware && !software_estop_) {
             latched_stop_reason_mask_ = reason;
             software_estop_ = true;
             safe_serial_write("!EX 1\r");
             RCLCPP_ERROR(this->get_logger(),
-                "Drive protection latched: automatic restart blocked. "
-                "After power recovers, explicitly release /stop to acknowledge.");
+                "Drive protection latched during low-voltage soft stop: "
+                "automatic restart blocked. Release /stop after recovery.");
         }
-    } else if (hardware_estop_ && estop_good_count_ >= need) {
-        hardware_estop_ = false;
+    } else if (!hardware_estop_ && !low_voltage_stop_active_) {
+        if (fault_bad || telemetry_bad) {
+            if (estop_bad_count_ >= fault_need) {
+                record_stop_event(reason);
+                hardware_estop_ = true;
+                low_voltage_estop_ = false;
+                if (estop_latch_hardware && !software_estop_) {
+                    latched_stop_reason_mask_ = reason;
+                    software_estop_ = true;
+                    safe_serial_write("!EX 1\r");
+                    RCLCPP_ERROR(this->get_logger(),
+                        "Drive protection latched: automatic restart blocked. "
+                        "After power recovers, explicitly release /stop to acknowledge.");
+                }
+            }
+        } else if (low_voltage_bad) {
+            const int need = severe_low_voltage ? hard_low_voltage_need : low_voltage_need;
+            if (estop_bad_count_ >= need) {
+                if (severe_low_voltage || low_voltage_stop_decel <= 1e-6) {
+                    record_stop_event(reason);
+                    hardware_estop_ = true;
+                    low_voltage_estop_ = true;
+                    if (estop_latch_hardware && !software_estop_) {
+                        latched_stop_reason_mask_ = reason;
+                        software_estop_ = true;
+                        safe_serial_write("!EX 1\r");
+                        RCLCPP_ERROR(this->get_logger(),
+                            "Drive protection latched: automatic restart blocked. "
+                            "After power recovers, explicitly release /stop to acknowledge.");
+                    }
+                } else {
+                    // いきなり切らず、control_loopで目標速度を0までランプする。
+                    // 初期値は現在の指令速度。ここから減速を始める。
+                    {
+                        std::lock_guard<std::mutex> lock(speed_mutex_);
+                        limited_target_right_ = target_right_speed_;
+                        limited_target_left_ = target_left_speed_;
+                    }
+                    low_voltage_stop_active_ = true;
+                    low_voltage_estop_ = true;
+                    estop_bad_count_ = 0;
+                    estop_good_count_ = 0;
+                    RCLCPP_WARN(
+                        this->get_logger(),
+                        "Low voltage soft stop start: decel=%.2f m/s^2. "
+                        "Motor output will ramp to zero instead of being cut instantly.",
+                        low_voltage_stop_decel);
+                }
+            }
+        }
+    } else if (hardware_estop_) {
+        const int need = low_voltage_estop_ ? recovery_need : fault_need;
+        if (!low_voltage_bad && estop_good_count_ >= need) {
+            hardware_estop_ = false;
+            low_voltage_estop_ = false;
+        }
     }
+
     if (hardware_estop_ != prev) {
         update_estop_state();
     }
@@ -1257,6 +1350,10 @@ void Roboteq::diagnostics_publish()
         msg.md_output_valid_ch2 = fresh(msg.md_output_age_ch2);
     }
     msg.software_estop = software_estop_; msg.hardware_estop = hardware_estop_; msg.estop_active = estop_active_;
+    msg.low_voltage_stop_active = low_voltage_stop_active_;
+    msg.low_voltage_estop = low_voltage_estop_;
+    msg.limited_target_speed_right = limited_target_right_;
+    msg.limited_target_speed_left = limited_target_left_;
     msg.latched_stop_reason_mask = latched_stop_reason_mask_;
     msg.latched_stop_reasons = stop_labels(latched_stop_reason_mask_);
     msg.last_stop_stamp = stop_diagnostics_.last_stop_stamp;
@@ -1303,13 +1400,91 @@ void Roboteq::control_loop()
         dt = 1.0 / ((cl_control_hz > 1.0) ? cl_control_hz : 50.0);
     }
 
-    double target_r, target_l, actual_r, actual_l;
+    double commanded_r, commanded_l, actual_r, actual_l;
     {
         std::lock_guard<std::mutex> lock(speed_mutex_);
-        target_r = target_right_speed_;
-        target_l = target_left_speed_;
+        commanded_r = target_right_speed_;
+        commanded_l = target_left_speed_;
         actual_r = actual_right_speed_;
         actual_l = actual_left_speed_;
+    }
+
+    const auto approach = [](double current, double desired, double max_step) {
+        if (max_step <= 0.0) {
+            return desired;
+        }
+        if (current < desired) {
+            return std::min(desired, current + max_step);
+        }
+        if (current > desired) {
+            return std::max(desired, current - max_step);
+        }
+        return desired;
+    };
+
+    double target_r = commanded_r;
+    double target_l = commanded_l;
+    if (low_voltage_stop_active_) {
+        // 低電圧時は指令を無視し、limited_target_* を0までランプする。
+        const double step = std::max(0.0, low_voltage_stop_decel) * dt;
+        {
+            std::lock_guard<std::mutex> lock(speed_mutex_);
+            limited_target_right_ = approach(limited_target_right_, 0.0, step);
+            limited_target_left_ = approach(limited_target_left_, 0.0, step);
+            target_r = limited_target_right_;
+            target_l = limited_target_left_;
+        }
+        if (std::abs(target_r) < 1e-3 && std::abs(target_l) < 1e-3) {
+            // ランプ停止が完了してからモータ出力を切る。
+            low_voltage_stop_active_ = false;
+            hardware_estop_ = true;
+            low_voltage_estop_ = true;
+            estop_bad_count_ = 0;
+            estop_good_count_ = 0;
+            record_stop_event(DriveDiagnostics::STOP_LOW_VOLTAGE);
+            if (estop_latch_hardware && !software_estop_) {
+                latched_stop_reason_mask_ = DriveDiagnostics::STOP_LOW_VOLTAGE;
+                software_estop_ = true;
+                safe_serial_write("!EX 1\r");
+                RCLCPP_ERROR(this->get_logger(),
+                    "Low-voltage soft stop complete and protection latched: "
+                    "release /stop after recovery.");
+            }
+            update_estop_state();
+            return;
+        }
+    } else if (resume_ramp_active_) {
+        // E-stop解除直後はcmd_velがまだ0のことがある。その場合は0で待ち、
+        // 指令が届いてから0→指令速度へランプする（再加速ショック防止）。
+        if (std::abs(commanded_r) < 1e-6 && std::abs(commanded_l) < 1e-6) {
+            std::lock_guard<std::mutex> lock(speed_mutex_);
+            limited_target_right_ = 0.0;
+            limited_target_left_ = 0.0;
+            target_r = 0.0;
+            target_l = 0.0;
+        } else {
+            const double step = std::max(0.0, estop_resume_accel) * dt;
+            {
+                std::lock_guard<std::mutex> lock(speed_mutex_);
+                limited_target_right_ = approach(limited_target_right_, commanded_r, step);
+                limited_target_left_ = approach(limited_target_left_, commanded_l, step);
+                target_r = limited_target_right_;
+                target_l = limited_target_left_;
+            }
+            if (std::abs(target_r - commanded_r) < 1e-3 &&
+                std::abs(target_l - commanded_l) < 1e-3) {
+                std::lock_guard<std::mutex> lock(speed_mutex_);
+                limited_target_right_ = commanded_r;
+                limited_target_left_ = commanded_l;
+                resume_ramp_active_ = false;
+            }
+        }
+    } else {
+        std::lock_guard<std::mutex> lock(speed_mutex_);
+        limited_target_right_ = commanded_r;
+        limited_target_left_ = commanded_l;
+        target_r = limited_target_right_;
+        target_l = limited_target_left_;
     }
 
     const double err_r = target_r - actual_r;
