@@ -333,7 +333,7 @@ controller_server:
       stateful: True
       plugin: "nav2_controller::SimpleGoalChecker"
       xy_goal_tolerance: 0.50
-      yaw_goal_tolerance: 0.50
+      yaw_goal_tolerance: 0.18
     FollowPath:
       plugin: "nav2_mppi_controller::MPPIController"
       time_steps: 60  # 80 -> 60 60*0.1 = 6.0秒先まで予測 -> 40
@@ -364,7 +364,7 @@ controller_server:
       # これは速度の分散を決めるもの
       vx_std: 0.25 # 速度/加速度低下に合わせて探索ノイズを抑制（振動防止）
       vy_std: 0.00
-      wz_std: 0.30 # 旋回速度/加速度低下に合わせて探索ノイズを抑制（振動防止）
+      wz_std: 0.32 # 旋回の探索ノイズを抑え、行き過ぎを防止
       # 曲がり角で振れる原因はここにあった。wz_std。
 
       ax_max: 0.9 # 加速度制限を0.9に調整
@@ -417,9 +417,9 @@ controller_server:
       GoalAngleCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 1.0           # 姿勢精度の重視度（中程度）
-        # 角度合わせを最後まで遅延させる。ギリギリまで速度を維持する
-        threshold_to_consider: 0.2 # この距離[m]以内で角度評価開始
+        cost_weight: 4.0           # 最終姿勢の行き過ぎを抑える
+        # ゴール手前から角度評価を始め、180度旋回の行き過ぎを防ぐ
+        threshold_to_consider: 0.45 # この距離[m]以内で角度評価開始
       
       # PreferForwardCritic: 前進優先評価
       # 後退より前進を優先（バック走行にペナルティ）
@@ -474,16 +474,16 @@ controller_server:
       PathAngleCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 2.0               # 角度一致の重みを下げて不要な方向転換を抑制（5.0 -> 2.0）
+        cost_weight: 5.0               # 向き合わせを強化し、180度旋回の行き過ぎを抑制
         offset_from_furthest: 6        # 先読み距離を減らして直前での動作安定化 (12 -> 6)
         threshold_to_consider: 1.5     # より手前から角度評価を有効化（1.0 -> 1.5）
-        max_angle_to_furthest: 1.2     # 最大許容角度差[rad]（約57度） 1.0 -> 1.2 (寛容に)
+        max_angle_to_furthest: 0.9     # 角度評価を早めに効かせて減速開始を前倒し
         mode: 0    
         # 評価モード（0=標準）
       TwirlingCritic:
         enabled: true
         cost_power: 1
-        cost_weight: 3.0      # 旋回ペナルティを課して無駄な方向転換を抑制（1.0 -> 3.0）
+        cost_weight: 4.0      # 過剰な旋回を抑える（速度上限は維持）
 
     # 待機優先モード用。経路から外れて回避せず、衝突予測時は制御失敗を返す。
     # BTがその失敗を受けて停止・待機し、同じグローバルパスを再試行する。
@@ -499,10 +499,14 @@ controller_server:
       max_lookahead_dist: 1.50
       lookahead_time: 1.00
       use_velocity_scaled_lookahead_dist: true
-      rotate_to_heading_angular_vel: 0.90
-      rotate_to_heading_min_angle: 0.785
+      rotate_to_heading_angular_vel: 0.70
+      rotate_to_heading_min_angle: 0.35
       # 実機(nav2_params.yaml)と挙動を揃える: wait_normal(5)はその場旋回せず待機
-      use_rotate_to_heading: false
+      use_rotate_to_heading: true
+      sirius_low_speed_rotate_enable: true
+      sirius_low_speed_rotate_linear_threshold: 0.15
+      sirius_low_speed_rotate_heading_deadband: 0.12
+      sirius_low_speed_rotate_lookahead: 0.35
       min_approach_linear_velocity: 0.10
       approach_velocity_scaling_dist: 1.00
       use_regulated_linear_velocity_scaling: true
