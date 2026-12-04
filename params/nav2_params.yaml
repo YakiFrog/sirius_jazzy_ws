@@ -303,7 +303,17 @@ controller_server:
       xy_goal_tolerance: 0.50
       yaw_goal_tolerance: 0.18
     FollowPath:
-      plugin: "nav2_mppi_controller::MPPIController"
+      plugin: "nav2_rotation_shim_controller::RotationShimController"
+      primary_controller: "nav2_mppi_controller::MPPIController"
+      angular_dist_threshold: 0.785
+      angular_disengage_threshold: 0.3925
+      forward_sampling_distance: 0.5
+      rotate_to_heading_angular_vel: 0.7
+      max_angular_accel: 1.5
+      simulate_ahead_time: 1.0
+      rotate_to_goal_heading: false
+      rotate_to_heading_once: false
+      closed_loop: false
       time_steps: 60  # 80 -> 60 60*0.1 = 6.0秒先まで予測 -> 40
       model_dt: 0.10 # 0.05→0.07,  1/20 = 0.05, 1/15 = 0.06666...  制御周期に合わせる
       batch_size: 2000  
@@ -324,7 +334,7 @@ controller_server:
       #    また、角加速度 az_max が高すぎるとカーブ進入/脱出時に急激な首振りと機体の揺れ(ブレ)が発生する。
       #    例: vx_max を 1.0 -> 0.9 に下げる場合、wz_max も 1.0 -> 0.9 に下げ、az_max を 2.0 -> 1.5 程度に抑えるとスムーズになる。
       vx_max: 0.90 # バグ修正により1.0m/sまで安定して出力可能になりました
-      vx_min: -0.60 # 後退は控えめに
+      vx_min: -0.75 # 後退は控えめに
       vy_max: 0.0
       vy_min: 0.0   
       wz_max: 0.90 # 旋回上限を0.9rad/sへ引き下げ（線速度0.9m/sに同調）
@@ -340,7 +350,7 @@ controller_server:
       ax_min: -0.9 # 減速度制限を-0.9に調整
       ay_max: 0.0
       ay_min: 0.0
-      az_max: 1.5 # 旋回加速度を1.5rad/s^2へ引き下げ（急な首振りを抑制）
+      az_max: 2.2 # 旋回加速度。Shim解除後のヨー戻しを確保
       az_min: -1.5
 
       iteration_count: 1
@@ -504,8 +514,8 @@ velocity_smoother:
     # これはハードウェア上の速度・加速度の制限（頻繁に変える値ではない）
     max_velocity: [0.9, 0.0, 0.9]
     min_velocity: [-0.9, 0.0, -0.9]
-    max_accel: [0.9, 0.0, 1.5]
-    max_decel: [-0.9, 0.0, -1.5]
+    max_accel: [0.9, 0.0, 2.2]
+    max_decel: [-0.9, 0.0, -2.2]
     odom_topic: "/odom/filtered"  # EKFセンサフュージョン後のオドメトリを使用
     odom_duration: 0.3 # 0.1 -> 0.3 保持時間を延長して平滑化を強化
     deadband_velocity: [0.0, 0.0, 0.0] # これ以下の速度は0にする. ０にしたほうがいい。微小速度をカットされるため
