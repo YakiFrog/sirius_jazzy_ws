@@ -387,9 +387,49 @@ geometry_msgs::msg::TwistStamped RegulatedPurePursuitController::computeVelocity
         RCLCPP_INFO(logger_, "WaitPath clear: restarting with bounded acceleration");
       }
     }
+    // Try a bounded in-place escape only for RPP footprint collisions. The
+    // downstream collision monitor retains final authority: if it is blocking,
+    // never rotate around it.
+    const double current_yaw = tf2::getYaw(pose.pose.orientation);
+    if (!collision || collision_monitor_blocking_.load()) {
+      escape_active_ = false;
+      escape_attempted_ = false;
+    } else if (params_->sirius_escape_enable && !escape_attempted_) {
+      const double escape = findEscapeRotation(pose, current_yaw);
+      if (std::abs(escape) > 1e-6) {
+        escape_active_ = true;
+        escape_attempted_ = true;
+        escape_target_yaw_ = current_yaw + escape;
+        RCLCPP_INFO(
+          logger_, "WaitPath escape turn: %+.0f deg to clear footprint",
+          escape * 180.0 / M_PI);
+      } else {
+        escape_attempted_ = true;
+      }
+    }
+    if (escape_active_) {
+      const double target_error = angles::normalize_angle(escape_target_yaw_ - current_yaw);
+      if (std::abs(target_error) < 0.03 ||
+        collision_checker_->inCollision(
+          pose.pose.position.x, pose.pose.position.y, current_yaw))
+      {
+        escape_active_ = false;
+      }
+    }
     if (collision_waiting_) {
-      linear_vel = 0.0;
-      angular_vel = 0.0;
+      if (escape_active_) {
+        const double target_error = angles::normalize_angle(escape_target_yaw_ - current_yaw);
+        linear_vel = 0.0;
+        angular_vel = std::copysign(
+          std::max(
+            params_->sirius_min_rotate_angular_vel,
+            std::min(params_->sirius_escape_angular_vel, std::abs(target_error))),
+          target_error);
+        is_rotating_to_heading_ = true;
+      } else {
+        linear_vel = 0.0;
+        angular_vel = 0.0;
+      }
       if (cancelling_) {
         finished_cancelling_ = true;
       }
@@ -497,6 +537,41 @@ void RegulatedPurePursuitController::rotateToHeading(
   {
     angular_vel = sign * params_->sirius_min_rotate_angular_vel;
   }
+}
+
+double RegulatedPurePursuitController::findEscapeRotation(
+  const geometry_msgs::msg::PoseStamped & pose, const double yaw)
+{
+  if (params_->sirius_escape_max_angle <= 0.0 ||
+    params_->sirius_escape_step_angle <= 0.0)
+  {
+    return 0.0;
+  }
+  const double x = pose.pose.position.x;
+  const double y = pose.pose.position.y;
+  // If the current footprint already overlaps, rotating in place is not a safe
+  // escape. Keep waiting for the obstacle to clear.
+  if (collision_checker_->inCollision(x, y, yaw)) {
+    return 0.0;
+  }
+  const int max_steps = static_cast<int>(std::ceil(
+      params_->sirius_escape_max_angle / params_->sirius_escape_step_angle));
+  for (int step = 1; step <= max_steps; ++step) {
+    for (const double sign : {1.0, -1.0}) {
+      bool clear = true;
+      for (int sample = 1; sample <= step; ++sample) {
+        const double candidate = yaw + sign * sample * params_->sirius_escape_step_angle;
+        if (collision_checker_->inCollision(x, y, candidate)) {
+          clear = false;
+          break;
+        }
+      }
+      if (clear) {
+        return sign * step * params_->sirius_escape_step_angle;
+      }
+    }
+  }
+  return 0.0;
 }
 
 geometry_msgs::msg::Point RegulatedPurePursuitController::circleSegmentIntersection(
@@ -654,6 +729,9 @@ void RegulatedPurePursuitController::reset()
 {
   // Preserve the obstacle-clearance hold across BT retries/new goals.
   previous_wait_speed_ = 0.0;
+  escape_active_ = false;
+  escape_attempted_ = false;
+  escape_target_yaw_ = 0.0;
   cancelling_ = false;
   finished_cancelling_ = false;
   has_reached_xy_tolerance_ = false;

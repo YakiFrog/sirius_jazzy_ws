@@ -501,6 +501,10 @@ controller_server:
       sirius_low_speed_rotate_heading_deadband: 0.12
       sirius_low_speed_rotate_lookahead: 0.35
       sirius_min_rotate_angular_vel: 0.35
+      sirius_escape_enable: true
+      sirius_escape_max_angle: 0.5236
+      sirius_escape_step_angle: 0.0873
+      sirius_escape_angular_vel: 0.35
       min_approach_linear_velocity: 0.10
       approach_velocity_scaling_dist: 1.00
       use_regulated_linear_velocity_scaling: true

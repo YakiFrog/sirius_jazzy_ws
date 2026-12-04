@@ -159,19 +159,26 @@ if (typeof document !== 'undefined') (() => {
     if (!entry || !entry.fresh || entry.age > 5 || !value || !value.text) return;
     const text = String(value.text);
     const failure = /(timed out|timeout|failed to create a plan|planner.*(fail|timeout)|compute_path.*fail|goal.*(fail|abort)|aborted|no valid control)/i.test(text);
-    if (!failure) return;
+    const escape = /WaitPath escape turn/i.test(text);
+    const hold = /WaitPath holding/i.test(text);
+    if (!failure && !escape && !hold) return;
     const key = String(value.node || '') + '|' + text;
     const now = Date.now();
     if (key === lastSpokenNavigationEvent && now - lastSpokenNavigationAt < 30000) return;
+    if (now - lastSpokenNavigationAt < 8000) return;
     lastSpokenNavigationEvent = key; lastSpokenNavigationAt = now;
     try {
       const settings = await fetch('/api/face/speech-settings', {cache:'no-store', signal:AbortSignal.timeout(4000)});
       const config = await settings.json();
       if (!settings.ok || !config.enabled) return;
       const planner = /(plan|planner|compute_path|経路)/i.test(text + ' ' + (value.node || ''));
-      const message = planner
-        ? '経路の生成に失敗したのだ。周囲と地図を確認するのだ。'
-        : '走行に失敗したのだ。状態を確認してほしいのだ。';
+      const message = escape
+        ? '障害物を避けるため、少し旋回するのだ。'
+        : hold
+          ? '障害物を検知したのだ。少し旋回して回避を試すのだ。'
+          : planner
+            ? '経路の生成に失敗したのだ。周囲と地図を確認するのだ。'
+            : '走行に失敗したのだ。状態を確認してほしいのだ。';
       await fetch('/api/face/action', {method:'POST', headers:{'Content-Type':'application/json'},
         body:JSON.stringify({action:'speak', text:message}), signal:AbortSignal.timeout(8000)});
     } catch (error) { /* speech is best-effort and must not affect navigation */ }

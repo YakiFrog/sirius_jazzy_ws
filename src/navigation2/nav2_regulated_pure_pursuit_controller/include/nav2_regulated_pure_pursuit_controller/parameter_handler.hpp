@@ -72,6 +72,13 @@ struct Parameters
   // Minimum absolute angular command while rotating to heading. This keeps
   // the wheel command above the motor deadband at the start of a turn.
   double sirius_min_rotate_angular_vel;
+
+  // Sirius: when an obstacle only clips the footprint, try a bounded in-place
+  // turn instead of waiting forever. Collision monitor keeps final authority.
+  bool sirius_escape_enable;
+  double sirius_escape_max_angle;
+  double sirius_escape_step_angle;
+  double sirius_escape_angular_vel;
 };
 
 /**

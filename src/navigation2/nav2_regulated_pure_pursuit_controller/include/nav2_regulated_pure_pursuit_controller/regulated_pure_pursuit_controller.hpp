@@ -164,6 +164,13 @@ protected:
     const double & angle_to_path, const geometry_msgs::msg::Twist & curr_speed);
 
   /**
+   * @brief Find a small in-place rotation that clears the footprint.
+   * @return signed rotation in radians, or 0 if no clear candidate
+   */
+  double findEscapeRotation(
+    const geometry_msgs::msg::PoseStamped & pose, const double yaw);
+
+  /**
    * @brief Sirius: heading error to the path tangent near the robot.
    *
    * The normal RPP rotation decision uses the far lookahead carrot. On sharp
@@ -243,6 +250,9 @@ protected:
   bool collision_waiting_ = false;
   double clear_since_ = -1.0;
   double previous_wait_speed_ = 0.0;
+  bool escape_active_ = false;
+  bool escape_attempted_ = false;
+  double escape_target_yaw_ = 0.0;
   bool cancelling_ = false;
   bool finished_cancelling_ = false;
   bool is_rotating_to_heading_ = false;
