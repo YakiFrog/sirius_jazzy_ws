@@ -23,6 +23,7 @@
     }
   ],
   "bundles": {
+    "turn-compare-20261202": "{home}/experiment_records/turn-compare-20261202/web",
     "visual-loop-20261024": "{home}/experiment_records/visual_loop_20261024/web",
     "map-review-20261021": "{home}/research_archive/nuc/map-review-20261021",
     "map-review-20261022": "{home}/research_archive/nuc/map-review-20261022",
@@ -44,12 +45,715 @@
     "amcl-stability-20261025": "{home}/experiment_records/amcl_ab_20261025/web",
     "jrm2027-summary": "/home/kotantu-desktop/JRM2027/web/research-summary",
     "related-work-20261106": "{home}/experiment_records/related_work_20261106/web",
-    "vla-control-20261112": "{home}/experiment_records/vla_control_20261112/web"
+    "vla-control-20261112": "{home}/experiment_records/vla_control_20261112/web",
+    "atc-hokuyo-slope-20261129": "{home}/experiment_records/atc-hokuyo-slope-20261129/web",
+    "atc-multifloor-20261128": "{home}/experiment_records/atc-multifloor-20261128/web",
+    "turn-wait-direction-20261203": "{home}/experiment_records/turn-wait-direction-20261203/web",
+    "turn-u-turn-exit-20261203": "{home}/experiment_records/turn-u-turn-exit-20261203/web",
+    "turn-exit-tuning-20261203": "{home}/experiment_records/turn-exit-tuning-20261203/web",
+    "turn-normal-precision-20261203": "{home}/experiment_records/turn-normal-precision-20261203/web",
+    "turn-rotation-shim-20261203": "{home}/experiment_records/turn-rotation-shim-20261203/web",
+    "nuc-turn-bag-20261203": "{home}/experiment_records/nuc-turn-bag-20261203/web",
+    "sim-az-accel-20261203": "{home}/experiment_records/sim-az-accel-20261203/web"
   },
   "aliases": {
     "/shadow_map/": "shadow-map"
   },
   "entries": [
+    {
+      "id": "sim-az-accel-20261203",
+      "date": "2026-12-03",
+      "published_at": "2026-12-03T23:46:00+09:00",
+      "category": "motion",
+      "featured": true,
+      "title": "normal Uターン: MPPI az_max と Shim加速の切り分け",
+      "summary": "WP4付近の局所Uターン（カスプ）で、MPPIの角加速度上限az_maxとRotationShimの旋回加速を分離して15試行比較。MPPI az_max 1.5→2.2で0/3→3/3成功。Shim併用はMPPI 2.2・Shim加速1.5が最良。ただし15Fの実際のUターンはWP4→WP5で、本Simはその再現ではありません。",
+      "status": "シミュレーション15試行・NUC normal設定反映済み・実機走行未実施",
+      "bundle": "sim-az-accel-20261203",
+      "page": "index.html",
+      "image": "plots/D-normal.png",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "15回"
+        },
+        {
+          "label": "条件",
+          "value": "5種類"
+        },
+        {
+          "label": "反復",
+          "value": "各3回"
+        }
+      ],
+      "findings": [
+        "normalのMPPI az_max 1.5は0/3、2.2は3/3。行き過ぎは76.2°→35.1°へ減少。",
+        "Shim併用の最良はMPPI az_max=2.2・Shim max_angular_accel=1.5。旋回10.07秒、行き過ぎ16.5°、出口後の余計なヨー4.0°。",
+        "Shim max_angular_accel=2.2は旋回時間10.07→10.54秒、行き過ぎ16.5→21.7°で、速くならず悪化。",
+        "Shimの実測ピーク角速度は約0.775 rad/sで頭打ち。rotate_to_heading_angular_vel=0.7が律速。",
+        "必要なのはShim加速ではなく、Shim解除後にMPPIがヨーを戻せるaz_maxの引き上げ。"
+      ],
+      "limits": [
+        "空20mマップのturn test D・各3回で、15F-1126-2の壁・AMCL・実機摩擦は未再現。",
+        "15F閉ループシミュレータはNav2のFollowPath中断で停止中で、本結果には未使用。",
+        "NUC既定nav2_params.yamlは未変更。実機への適用・送信は未実施。"
+      ],
+      "evidence": [
+        {
+          "label": "比較グラフ",
+          "bundle": "sim-az-accel-20261203",
+          "path": "plots/D-normal.png"
+        },
+        {
+          "label": "15試行CSV",
+          "bundle": "sim-az-accel-20261203",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "15試行JSON",
+          "bundle": "sim-az-accel-20261203",
+          "path": "metrics.json"
+        },
+        {
+          "label": "実験結果と実装候補",
+          "bundle": "sim-az-accel-20261203",
+          "path": "RESULTS.md"
+        },
+        {
+          "label": "MPPI az=2.2 / Shim=1.5 設定",
+          "bundle": "sim-az-accel-20261203",
+          "path": "configs/shim_norm_az22_acc15-normal.yaml"
+        },
+        {
+          "label": "空20mマップ上の全軌道",
+          "bundle": "sim-az-accel-20261203",
+          "path": "plots/D-normal-map.png"
+        },
+        {
+          "label": "15F地図への模式的重ね合わせ",
+          "bundle": "sim-az-accel-20261203",
+          "path": "plots/D-normal-15f-schematic.png"
+        },
+        {
+          "label": "条件別MAPパネル",
+          "bundle": "sim-az-accel-20261203",
+          "path": "plots/D-normal-map-panels.png"
+        },
+        {
+          "label": "軌道リプレイ",
+          "bundle": "sim-az-accel-20261203",
+          "path": "replay.html"
+        }
+      ]
+    },
+    {
+      "id": "nuc-turn-bag-20261203",
+      "date": "2026-12-03",
+      "published_at": "2026-12-03T20:15:00+09:00",
+      "category": "motion",
+      "featured": true,
+      "title": "NUC ROSBAG: 走行モード別Uターン",
+      "summary": "NUC実機の約15分・605,921メッセージのROSBAGを解析。wait_normal/wait_active/normal_activeのUターンを、15F-1126地図上の軌跡、ヨー、指令/実測角速度で比較しました。wait系は目標を56〜64°越えて戻す場合があり16〜17秒、normal_activeは6.3秒で最速だが20°行き過ぎます。",
+      "status": "NUC実機ROSBAG解析",
+      "bundle": "nuc-turn-bag-20261203",
+      "page": "index.html",
+      "image": "nuc_route.png",
+      "metrics": [
+        {
+          "label": "記録時間",
+          "value": "15分"
+        },
+        {
+          "label": "メッセージ",
+          "value": "605,921"
+        },
+        {
+          "label": "モード",
+          "value": "3種類"
+        }
+      ],
+      "findings": [
+        "wait_normalのきれいな180°は8.0秒。別のUターンは-236.3°まで行き過ぎ、+136.8°戻して合計17秒。",
+        "wait_activeも-244.0°まで行き過ぎ、+110.0°戻して16.5秒。",
+        "normal_activeは6.3秒で+200.6°。最速だが20.6°の行き過ぎが残る。",
+        "180°を0.5 rad/sで回す理論値は約6.3秒。wait系の8秒は速度なりで、遅さの主因は行き過ぎ→戻し。",
+        "このbagは既定NUC Nav2の記録で、RotationShim一時設定ではない。",
+        "旋回開始は指令0.11〜0.17 rad/sから。ヨー5°まで約1.1〜1.2秒、45°まで3.1〜4.3秒かかり、静止摩擦と加速制限で「固まって見える」。"
+      ],
+      "limits": [
+        "ROSBAGの後解析で、ロボットの設定変更や再走行はしていません。",
+        "モード通知前の区間はモード名が記録されていません。",
+        "地図は15F-1126。元BAGはNUC ~/rosbag2_data/rosbag_20261203_194707（244MB）にあります。"
+      ],
+      "evidence": [
+        {
+          "label": "地図上の軌跡",
+          "bundle": "nuc-turn-bag-20261203",
+          "path": "nuc_route.png"
+        },
+        {
+          "label": "ヨーと角速度",
+          "bundle": "nuc-turn-bag-20261203",
+          "path": "nuc_turns.png"
+        },
+        {
+          "label": "全旋回区間JSON",
+          "bundle": "nuc-turn-bag-20261203",
+          "path": "nuc_bag_summary.json"
+        },
+        {
+          "label": "解析レポート",
+          "bundle": "nuc-turn-bag-20261203",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "nuc-turn-bag-20261203",
+          "path": "RUN.md"
+        },
+        {
+          "label": "環境記録",
+          "bundle": "nuc-turn-bag-20261203",
+          "path": "environment.json"
+        }
+      ]
+    },
+    {
+      "id": "turn-rotation-shim-20261203",
+      "date": "2026-12-03",
+      "published_at": "2026-12-03T19:20:00+09:00",
+      "category": "motion",
+      "featured": true,
+      "title": "RotationShim + MPPI でUターンを改善",
+      "summary": "RotationShim + MPPIでUターンを改善。closed_loop=falseはシミュレーション12/12、NUC実機3/3成功。trueはNUC実機3/3タイムアウト（0.08 rad/sで固定）し、シミュレーションのデッドロックを再現しました。",
+      "status": "シミュレーション + NUC実機3回",
+      "bundle": "turn-rotation-shim-20261203",
+      "page": "index.html",
+      "image": "media/turn-d-shim-poster.webp",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "12回"
+        },
+        {
+          "label": "条件",
+          "value": "4種類"
+        },
+        {
+          "label": "ケース",
+          "value": "D"
+        }
+      ],
+      "findings": [
+        "RotationShimのclosed_loop=trueは実測角速度基準で、停止時に0.08〜0.15 rad/sに固定され、その場旋回が動かない。",
+        "シミュレーションはclosed_loop=falseで12/12成功。normal_goal + RotationShimは総回転244.0°、最終方位3.7°、退出0.64秒。",
+        "NUC実機（車輪接地・空マップ、各3回）はfalse 3/3成功（最終誤差7.9〜9.8°）、true 0/3タイムアウト。",
+        "falseは成功するが最終誤差がyaw許容（約10.3°）の上限に近い。trueの実機デッドロックを再現。"
+      ],
+      "limits": [
+        "WebSimulator上の12試行です。実機の低電圧・スリップ・E-stopは未評価で、NUCへの書き込みも未実施です。",
+        "closed_loop=trueの負の結果はgroups/negative_closedloop/に保存しています。"
+      ],
+      "evidence": [
+        {
+          "label": "RotationShim比較グラフ",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "plots/shim.png"
+        },
+        {
+          "label": "12試行CSV",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "実験報告",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "RUN.md"
+        },
+        {
+          "label": "NUC一時導入メモ",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "NUC_DEPLOY.md"
+        },
+        {
+          "label": "変更ファイル・差分",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "CHANGES.md"
+        },
+        {
+          "label": "環境記録",
+          "bundle": "turn-rotation-shim-20261203",
+          "path": "environment.json"
+        }
+      ]
+    },
+    {
+      "id": "turn-normal-precision-20261203",
+      "date": "2026-12-03",
+      "published_at": "2026-12-03T17:06:00+09:00",
+      "category": "motion",
+      "featured": true,
+      "title": "MPPI normal / normal_active の精度改善",
+      "summary": "基本のnormal / normal_activeを21試行比較。normal_goalは3/3・最終方位4.6°まで改善。normal_goal_w08は総回転251°まで下がるが最終方位9.1°で、精度と旋回量の両立はまだできていません。",
+      "status": "シミュレーション実測・実機未適用",
+      "bundle": "turn-normal-precision-20261203",
+      "page": "index.html",
+      "image": "media/turn-d-precision-poster.webp",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "21回"
+        },
+        {
+          "label": "条件",
+          "value": "7種類"
+        },
+        {
+          "label": "ケース",
+          "value": "D"
+        }
+      ],
+      "findings": [
+        "normal_baseは0/3、総回転461.2°。速度・加減速の整合が必須。",
+        "normal_goalは3/3、最終方位4.6°、総回転292.9°、退出0.75秒。",
+        "normal_goal_w08は総回転251.1°まで下がるが最終方位9.1°、normal_active_goal_w08は総回転264.8°、最終方位9.6°。",
+        "normal_activeは3/3、最終方位8.9°。GoalAngle強化だけでは総回転が十分下がらない。",
+        "次は距離依存critic切替、旋回後半のwz制限、WaitPath→MPPI切替を検討。"
+      ],
+      "limits": [
+        "WebSimulator上の21試行で、実機の低電圧・スリップ・E-stopは未評価です。",
+        "RPPコードは変更せず、既存の指令基準加速fixを利用しています。normal/normal_activeはMPPIです。"
+      ],
+      "evidence": [
+        {
+          "label": "精度比較グラフ",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "plots/precision.png"
+        },
+        {
+          "label": "normal系グラフ",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "plots/D-normal.png"
+        },
+        {
+          "label": "normal_active系グラフ",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "plots/D-normal_active.png"
+        },
+        {
+          "label": "21試行CSV",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "実験報告",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "RUN.md"
+        },
+        {
+          "label": "設定・環境",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "environment.json"
+        },
+        {
+          "label": "変更ファイル・差分",
+          "bundle": "turn-normal-precision-20261203",
+          "path": "CHANGES.md"
+        }
+      ]
+    },
+    {
+      "id": "turn-exit-tuning-20261203",
+      "date": "2026-12-03",
+      "category": "motion",
+      "featured": true,
+      "title": "Uターン退出のチューニング",
+      "summary": "Uターン後の1m前進で、WaitPathの減速先読み・終点不感帯・yaw_goal_toleranceとMPPI normal設定を75試行比較。終点不感帯0.10radは最終方位6.4°/6.5°、yaw許容0.08radは3.4°/3.1°まで改善。normal_goalは最終方位0.7°です。",
+      "status": "シミュレーション実測・実機未適用",
+      "bundle": "turn-exit-tuning-20261203",
+      "page": "index.html",
+      "image": "media/turn-d-tuning-poster.webp",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "75回"
+        },
+        {
+          "label": "WaitPath",
+          "value": "不感帯4 + tolerance3"
+        },
+        {
+          "label": "MPPI",
+          "value": "7条件"
+        }
+      ],
+      "findings": [
+        "WaitPath fix_both（先読み0.25秒＋不感帯0.15rad）は総回転194.2°/191.6°。",
+        "終点不感帯0.10radは最終方位6.4°/6.5°で最良。yaw_goal_tolerance 0.08radは3.4°/3.1°まで改善し、総回転204.3°/201.9°。",
+        "yaw tolerance 0.05radは最終方位1.3°/1.4°だが、退出時間が2.0/2.4秒に延びる。",
+        "MPPI normal_goal（GoalAngleCritic 10, threshold 0.8）は3/3成功、最終方位0.7°、余分回転2.7°。",
+        "変更ファイル・差分表、global/local path、footprint付き動画を掲載。"
+      ],
+      "limits": [
+        "WebSimulator上の結果で、実機の低電圧・スリップ・E-stopは別評価です。fix系はproduction RPPに未適用です。",
+        "normalは3回×条件で分散が大きい。normal_baseは前回1/3、今回0/3です。",
+        "ケースDは退出1mのみ。長い前進や曲がりを含む退出は未評価です。"
+      ],
+      "evidence": [
+        {
+          "label": "WaitPathチューニング比較",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "plots/tuning-wait.png"
+        },
+        {
+          "label": "MPPI normal比較",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "plots/tuning-mppi.png"
+        },
+        {
+          "label": "39試行のCSV",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "指令デバッグCSV",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "direction-debug.csv"
+        },
+        {
+          "label": "実験報告・考察",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "RUN.md"
+        },
+        {
+          "label": "使用コード・設定",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "environment.json"
+        },
+        {
+          "label": "RPPチューニング差分",
+          "bundle": "turn-exit-tuning-20261203",
+          "path": "rpp-tuning.patch.txt"
+        }
+      ],
+      "published_at": "2026-12-03T16:36:00+09:00"
+    },
+    {
+      "id": "turn-u-turn-exit-20261203",
+      "date": "2026-12-03",
+      "category": "motion",
+      "featured": true,
+      "title": "Uターン後の退出比較",
+      "summary": "前進→180°Uターン→約1m前進のケースDを30試行比較。WaitPath fixは退出も3/3成功しましたが、wait_normalは退出開始が遅く8〜13°の余分回転が残ります。MPPI normal_activeは退出が速い一方、総回転は大きくなりました。",
+      "status": "シミュレーション実測・実機未適用",
+      "bundle": "turn-u-turn-exit-20261203",
+      "page": "index.html",
+      "image": "media/turn-d-poster.webp",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "30回"
+        },
+        {
+          "label": "条件",
+          "value": "WaitPath 4 + MPPI 2"
+        },
+        {
+          "label": "ケース",
+          "value": "D"
+        }
+      ],
+      "findings": [
+        "WaitPath fixはwait_normal/wait_activeともUターン後の1m前進まで3/3成功。",
+        "wait_normal fixはturn result後の0.3m移動0.74秒、退出1.34秒、退出中の余分回転13.1°。wait_active fixは0.42秒、1.17秒、7.8°。",
+        "MPPI normalは1/3成功で不安定。normal_activeは3/3成功、退出0.81秒だが総回転285.2°。",
+        "fix+hold35はwait_activeで退出3.37秒、余分回転13.6°で、fix単体より悪化。"
+      ],
+      "limits": [
+        "WebSimulator上の結果で、実機の低電圧・スリップ・E-stopは別評価です。fixはproduction RPPに未適用です。",
+        "normalは1/3成功のため中央値にはタイムアウトが含まれ、MPPI全体の性能評価ではありません。",
+        "ケースDは退出1mのみ。長い前進区間や曲がりを含む退出は未評価です。"
+      ],
+      "evidence": [
+        {
+          "label": "退出時間と余分回転の比較",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "plots/exit-compare.png"
+        },
+        {
+          "label": "D・wait_normalのグラフ",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "plots/D-wait_normal.png"
+        },
+        {
+          "label": "D・normal_activeのグラフ",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "plots/D-normal_active.png"
+        },
+        {
+          "label": "30試行のCSV",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "指令デバッグCSV",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "direction-debug.csv"
+        },
+        {
+          "label": "実験報告・考察",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "RUN.md"
+        },
+        {
+          "label": "使用コード・設定",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "environment.json"
+        },
+        {
+          "label": "RPP差分",
+          "bundle": "turn-u-turn-exit-20261203",
+          "path": "rpp-cmd-accel.patch.txt"
+        }
+      ],
+      "published_at": "2026-12-03T15:12:00+09:00"
+    },
+    {
+      "id": "turn-wait-direction-20261203",
+      "date": "2026-12-03",
+      "category": "motion",
+      "featured": true,
+      "title": "WaitPath 180°旋回の停止原因と修正",
+      "summary": "WaitPathのA/B旋回を4条件・48試行で比較。停止時に指令が0.15 rad/sで固定される加速制限のデッドロックを特定し、前回指令を基準にするfixでA/Bとも3/3成功しました。方向保持は効かず、Bの行き過ぎは残っています。",
+      "status": "シミュレーション実測・実機未適用",
+      "bundle": "turn-wait-direction-20261203",
+      "page": "index.html",
+      "image": "media/turn-b-poster.webp",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "48回"
+        },
+        {
+          "label": "条件",
+          "value": "4種類"
+        },
+        {
+          "label": "シナリオ",
+          "value": "A/B"
+        }
+      ],
+      "findings": [
+        "停止原因は旋回方向の反転ではなく、実測角速度を基準にした加速制限のデッドロック。停止時はmax_angular_accel×dt=0.15 rad/sしか指令できず、静止摩擦を越えられなかった。",
+        "前回指令を加速制限の基準にするfixはA/Bとも3/3成功。最大実測角速度は約0.76 rad/s、最終方位誤差は約8°、最終位置誤差はBで0.46/0.47 m。",
+        "方向保持hold35は全試行タイムアウトのまま。fix+hold35もBの総回転が悪化し、方向反転は主因ではなかった。",
+        "fixのBは成功するが総回転が中央値212°/241°で、1試行だけ348°/489°の行き過ぎ・戻しが残る。"
+      ],
+      "limits": [
+        "WebSimulator上の結果です。実機の低電圧・E-stop・車輪スリップは別途評価が必要で、本体RPPには未適用です。",
+        "比較はA/Bの2シナリオ、wait_normal/wait_activeの2モード、各3回です。",
+        "Bの行き過ぎと戻しは未解決で、旋回後半の減速開始が次の課題です。"
+      ],
+      "evidence": [
+        {
+          "label": "B・wait_normalの比較グラフ",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "plots/B-wait_normal.png"
+        },
+        {
+          "label": "A・wait_normalの比較グラフ",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "plots/A-wait_normal.png"
+        },
+        {
+          "label": "指令と実測角速度の拡大図",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "plots/deadlock-b-wait_normal.png"
+        },
+        {
+          "label": "48試行のCSV",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "指令デバッグCSV",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "direction-debug.csv"
+        },
+        {
+          "label": "実験報告・原因",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "RUN.md"
+        },
+        {
+          "label": "使用コード・設定",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "environment.json"
+        },
+        {
+          "label": "RPP差分",
+          "bundle": "turn-wait-direction-20261203",
+          "path": "rpp-cmd-accel.patch.txt"
+        }
+      ],
+      "published_at": "2026-12-03T12:34:00+09:00"
+    },
+    {
+      "id": "turn-compare-20261202",
+      "date": "2026-12-02",
+      "category": "motion",
+      "featured": true,
+      "title": "180°旋回の設定比較",
+      "summary": "Sirius WebSimulatorとNav2で4つの走行モードを比較。旧・新設定を並べた動画、連続ヨー角・角速度のグラフ、72試行の比較表を確認できます。B normal_activeは改善したが目標未達、待機優先A/Bはタイムアウト、C wait_activeはNav2成功でも位置誤差1.27 mでした。",
+      "status": "シミュレーション実測",
+      "bundle": "turn-compare-20261202",
+      "page": "index.html",
+      "image": "media/turn-b-poster.webp",
+      "metrics": [
+        {
+          "label": "試行数",
+          "value": "72回"
+        },
+        {
+          "label": "シナリオ",
+          "value": "3種類"
+        },
+        {
+          "label": "走行モード",
+          "value": "4種類"
+        }
+      ],
+      "findings": [
+        "B・normal_activeの総回転は436.0°→249.4°に減少したが、目標210°には未達。",
+        "B・normalは総回転213.4°→296.5°、Nav2成功3/3→1/3。角速度上昇は到達改善に結びつかなかった。",
+        "待機優先A/Bは24/24タイムアウト。上流指令は符号反転し、実車体はほとんど回らなかった。",
+        "C・wait_activeはNav2成功3/3だが真値位置許容0/3、最終位置誤差1.27 m。"
+      ],
+      "limits": [
+        "平坦で障害物のないシミュレーション上の結果です。",
+        "旧RPPの指定コミット259647ffはPCの履歴で解決できず、基点のRPPを使用しています。"
+      ],
+      "evidence": [
+        {
+          "label": "B・normal_activeの比較グラフ",
+          "bundle": "turn-compare-20261202",
+          "path": "plots/B-normal_active.png"
+        },
+        {
+          "label": "72試行のCSV",
+          "bundle": "turn-compare-20261202",
+          "path": "metrics.csv"
+        },
+        {
+          "label": "実験報告・原因の仮説",
+          "bundle": "turn-compare-20261202",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "再現手順",
+          "bundle": "turn-compare-20261202",
+          "path": "RUN.md"
+        },
+        {
+          "label": "使用コード・設定",
+          "bundle": "turn-compare-20261202",
+          "path": "environment.json"
+        },
+        {
+          "label": "現行RPP差分",
+          "bundle": "turn-compare-20261202",
+          "path": "rpp-working-tree.patch.txt"
+        }
+      ]
+    },
+    {
+      "id": "atc-multifloor-20261128",
+      "date": "2026-11-30",
+      "category": "road",
+      "featured": true,
+      "title": "ATC走行マップ｜幾何地図とTHETA路面画像",
+      "summary": "1-1・1-2・2-1の路面画像と幾何地図を重ねた実データの地図。重なる場所を選んで区間を切り替え、階の接続点と画像照合の結果を確認できます。",
+      "status": "地図を閲覧",
+      "bundle": "atc-multifloor-20261128",
+      "page": "index.html",
+      "image": "preview.png",
+      "evidence": [
+        {
+          "label": "路面画像の照合結果",
+          "bundle": "atc-multifloor-20261128",
+          "path": "alignment.html"
+        }
+      ]
+    },
+    {
+      "id": "atc-hokuyo-slope-20261129",
+      "date": "2026-11-29",
+      "category": "motion",
+      "title": "6°の斜面でHokuyoが路面を拾うとき",
+      "summary": "平地からの上りと下り坂から平地への移行を、Sirius Web SimulatorとNav2で比較。Hokuyoの区間限定除外と、境目の直後にWPを置く案を試しました。",
+      "status": "シミュレーション実測",
+      "bundle": "atc-hokuyo-slope-20261129",
+      "page": "index.html",
+      "image": "paths.png",
+      "metrics": [
+        {
+          "label": "勾配",
+          "value": "6°"
+        },
+        {
+          "label": "基本WP間隔",
+          "value": "4 m"
+        },
+        {
+          "label": "試験条件",
+          "value": "10通り"
+        }
+      ],
+      "findings": [
+        "既存のセンサー設定では、Hokuyoのみの区間限定除外で全WPに到達した試走はありませんでした。",
+        "Velodyne側で既知の路面反射を分離し、Hokuyoを区間限定で除外した条件では、上り・下りとも4/4到達しました。"
+      ],
+      "limits": [
+        "実機の走行、低い障害物への反応、AMCLによる自己位置推定は未評価です。"
+      ],
+      "evidence": [
+        {
+          "label": "10条件の走行記録",
+          "bundle": "atc-hokuyo-slope-20261129",
+          "path": "summary.json"
+        },
+        {
+          "label": "比較図",
+          "bundle": "atc-hokuyo-slope-20261129",
+          "path": "paths.png"
+        }
+      ]
+    },
     {
       "id": "related-work-20261106",
       "date": "2026-11-12",
