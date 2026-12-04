@@ -10,7 +10,7 @@ from pathlib import Path
 
 import rclpy
 from rcl_interfaces.msg import Parameter, ParameterType, ParameterValue
-from rcl_interfaces.srv import SetParameters
+from rcl_interfaces.srv import GetParameters, SetParametersAtomically
 from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy
 from std_msgs.msg import String
@@ -73,6 +73,7 @@ class ParameterSetter(Node):
         self.navigation_mode_pub = self.create_publisher(
             String, "/sirius/navigation_mode", selector_qos
         )
+        self.nav_control_pub = self.create_publisher(String, "/nav_control", 10)
         self.current_mode = None
         self.errors = []
         self.current_subscription = self.create_subscription(
@@ -107,74 +108,104 @@ class ParameterSetter(Node):
     def publish_mode(self, mode):
         selector = String(data=navigation_mode_controller(mode))
         status = String(data=mode)
-        # Publish repeatedly so a BT/navigator that subscribes or reloads just
-        # after the parameter update still receives the selected controller.
+        # The persistent nav_mode_state watcher also latches the selector for
+        # late BT reloads. This burst covers launches without that watcher.
         for _ in range(30):
             self.controller_selector_pub.publish(selector)
             self.navigation_mode_pub.publish(status)
             rclpy.spin_once(self, timeout_sec=0.1)
+        # A new BT/controller selection only takes effect for a newly accepted
+        # goal. Ask nav2_goal_client to cancel and resend the current waypoint.
+        self.nav_control_pub.publish(String(data="resend"))
+        rclpy.spin_once(self, timeout_sec=0.1)
+
+    @staticmethod
+    def build_parameter(name, value):
+        parameter = Parameter(name=name)
+        parameter_value = ParameterValue()
+        if isinstance(value, bool):
+            parameter_value.type = ParameterType.PARAMETER_BOOL
+            parameter_value.bool_value = value
+        elif isinstance(value, int):
+            parameter_value.type = ParameterType.PARAMETER_INTEGER
+            parameter_value.integer_value = value
+        elif isinstance(value, float):
+            parameter_value.type = ParameterType.PARAMETER_DOUBLE
+            parameter_value.double_value = value
+        elif isinstance(value, str):
+            parameter_value.type = ParameterType.PARAMETER_STRING
+            parameter_value.string_value = value
+        elif isinstance(value, list):
+            if value and isinstance(value[0], float):
+                parameter_value.type = ParameterType.PARAMETER_DOUBLE_ARRAY
+                parameter_value.double_array_value = value
+            elif value and isinstance(value[0], int):
+                parameter_value.type = ParameterType.PARAMETER_INTEGER_ARRAY
+                parameter_value.integer_array_value = value
+            else:
+                parameter_value.type = ParameterType.PARAMETER_STRING_ARRAY
+                parameter_value.string_array_value = value
+        parameter.value = parameter_value
+        return parameter
+
+    def preflight_node_parameters(self, node_name, params_dict):
+        """Verify every target parameter is declared before changing anything."""
+        client = self.create_client(GetParameters, f"{node_name}/get_parameters")
+        if not client.wait_for_service(timeout_sec=5.0):
+            self.errors.append(f"{node_name}: get_parameters が見つかりません")
+            log(f"[Warning] Node '{node_name}' is not running or get_parameters is unavailable.")
+            return False
+        request = GetParameters.Request(names=list(params_dict))
+        future = client.call_async(request)
+        rclpy.spin_until_future_complete(self, future, timeout_sec=5.0)
+        if not future.done():
+            self.errors.append(f"{node_name}: パラメータ確認がタイムアウトしました")
+            return False
+        try:
+            response = future.result()
+        except Exception as exc:
+            self.errors.append(f"{node_name}: {exc}")
+            return False
+        missing = [
+            name for name, value in zip(params_dict, response.values)
+            if value.type == ParameterType.PARAMETER_NOT_SET
+        ]
+        if missing:
+            names = ", ".join(missing[:8])
+            self.errors.append(f"{node_name}: 未宣言のパラメータ: {names}")
+            log(f"Missing parameters on {node_name}: {names}")
+            return False
+        return True
 
     def set_node_parameters(self, node_name, params_dict):
-        srv_name = f"{node_name}/set_parameters"
-        client = self.create_client(SetParameters, srv_name)
+        client = self.create_client(
+            SetParametersAtomically, f"{node_name}/set_parameters_atomically")
         if not client.wait_for_service(timeout_sec=5.0):
-            self.errors.append(f"{node_name}: サービスが見つかりません")
+            self.errors.append(f"{node_name}: set_parameters_atomically が見つかりません")
             log(f"[Warning] Node '{node_name}' is not running or service not available.")
             return False
 
-        request = SetParameters.Request()
-        for name, value in params_dict.items():
-            parameter = Parameter(name=name)
-            parameter_value = ParameterValue()
-            if isinstance(value, bool):
-                parameter_value.type = ParameterType.PARAMETER_BOOL
-                parameter_value.bool_value = value
-            elif isinstance(value, int):
-                parameter_value.type = ParameterType.PARAMETER_INTEGER
-                parameter_value.integer_value = value
-            elif isinstance(value, float):
-                parameter_value.type = ParameterType.PARAMETER_DOUBLE
-                parameter_value.double_value = value
-            elif isinstance(value, str):
-                parameter_value.type = ParameterType.PARAMETER_STRING
-                parameter_value.string_value = value
-            elif isinstance(value, list):
-                if value and isinstance(value[0], float):
-                    parameter_value.type = ParameterType.PARAMETER_DOUBLE_ARRAY
-                    parameter_value.double_array_value = value
-                elif value and isinstance(value[0], int):
-                    parameter_value.type = ParameterType.PARAMETER_INTEGER_ARRAY
-                    parameter_value.integer_array_value = value
-                else:
-                    parameter_value.type = ParameterType.PARAMETER_STRING_ARRAY
-                    parameter_value.string_array_value = value
-            parameter.value = parameter_value
-            request.parameters.append(parameter)
-
+        request = SetParametersAtomically.Request()
+        request.parameters = [self.build_parameter(name, value)
+                              for name, value in params_dict.items()]
         future = client.call_async(request)
         rclpy.spin_until_future_complete(self, future, timeout_sec=5.0)
         if not future.done():
             self.errors.append(f"{node_name}: パラメータ設定がタイムアウトしました")
             log(f"Timeout setting parameters on {node_name}")
             return False
-
         try:
-            response = future.result()
+            result = future.result().result
         except Exception as exc:
             self.errors.append(f"{node_name}: {exc}")
             log(f"Parameter request failed on {node_name}: {exc}")
             return False
-
-        success = True
-        names = list(params_dict)
-        for index, result in enumerate(response.results):
-            if not result.successful:
-                name = names[index] if index < len(names) else "unknown"
-                message = f"{node_name}.{name}: {result.reason}"
-                self.errors.append(message)
-                log(f"Failed to set parameter '{name}' on {node_name}: {result.reason}")
-                success = False
-        return success
+        if not result.successful:
+            message = f"{node_name}: {result.reason}"
+            self.errors.append(message)
+            log(f"Failed to set parameters on {node_name}: {result.reason}")
+            return False
+        return True
 
 
 def speak_mode(mode):
@@ -229,10 +260,17 @@ def main():
     audio = None
     previous_mode = None
     try:
-        for node_name, params in resolve_navigation_mode_config(mode).items():
-            log(f"Setting parameters on '{node_name}'...")
-            if not node.set_node_parameters(node_name, params):
+        mode_config = resolve_navigation_mode_config(mode)
+        # Preflight all nodes first. In particular, missing WaitPath parameters
+        # must abort before touching the BT or normal FollowPath settings.
+        for node_name, params in mode_config.items():
+            if not node.preflight_node_parameters(node_name, params):
                 success = False
+        if success:
+            for node_name, params in mode_config.items():
+                log(f"Setting parameters on '{node_name}'...")
+                if not node.set_node_parameters(node_name, params):
+                    success = False
         if success:
             previous_mode = node.read_current_mode()
             node.publish_mode(mode)

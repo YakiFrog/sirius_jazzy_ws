@@ -487,6 +487,16 @@ void RegulatedPurePursuitController::rotateToHeading(
   if (fabs(angular_vel) > max_vel_to_stop) {
     angular_vel = sign * max_vel_to_stop;
   }
+
+  // Keep the commanded rotation above the wheel deadband. Without this,
+  // WaitPath can request a very small omega that produces no wheel motion and
+  // appears as a long delay before the robot starts turning.
+  if (params_->sirius_min_rotate_angular_vel > 0.0 &&
+    fabs(angle_to_path) > 1e-6 &&
+    fabs(angular_vel) < params_->sirius_min_rotate_angular_vel)
+  {
+    angular_vel = sign * params_->sirius_min_rotate_angular_vel;
+  }
 }
 
 geometry_msgs::msg::Point RegulatedPurePursuitController::circleSegmentIntersection(

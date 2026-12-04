@@ -19,6 +19,9 @@ class NavModeService:
         self.apply_script = self.workspace / 'bash/startup_bash/change_nav_mode.sh'
         self.info_script = self.workspace / 'bash/startup_bash/nav_mode_info.sh'
         self.state_script = self.workspace / 'bash/startup_bash/nav_mode_state.sh'
+        self.speech_settings_path = Path(
+            os.environ.get('SIRIUS_FACE_SPEECH_SETTINGS')
+            or self.home/'.config/sirius/face_speech_settings.json')
         self._modes = None
         self._modes_error = ''
         self._modes_lock = threading.Lock()
@@ -64,11 +67,15 @@ class NavModeService:
                 return item
         return None
 
+    def speech_enabled(self):
+        try:
+            data = json.loads(self.speech_settings_path.read_text(encoding='utf-8'))
+        except (FileNotFoundError, OSError, ValueError):
+            return True
+        return bool(data.get('enabled', True)) if isinstance(data, dict) else True
+
     def _state_path(self, domain):
         return Path('/tmp') / f'sirius_nav_mode_state_{domain}.json'
-
-    def _applied_path(self, domain):
-        return Path('/tmp') / f'sirius_nav_mode_applied_{domain}.json'
 
     def _pid_path(self, domain):
         return Path('/tmp') / f'sirius_nav_mode_state_{domain}.pid'
@@ -100,10 +107,6 @@ class NavModeService:
                 except subprocess.TimeoutExpired:
                     self._watcher.kill()
             state_path = self._state_path(domain)
-            try:
-                state_path.unlink()
-            except FileNotFoundError:
-                pass
             env = dict(os.environ)
             env['ROS_DOMAIN_ID'] = domain
             self._watcher = subprocess.Popen(
@@ -123,29 +126,12 @@ class NavModeService:
             return None
         return data if isinstance(data, dict) else None
 
-    def _read_applied(self, domain):
-        path = self._applied_path(domain)
-        try:
-            data = json.loads(path.read_text(encoding='utf-8'))
-        except (OSError, ValueError):
-            return None
-        if not isinstance(data, dict) or data.get('status') != 'ok':
-            return None
-        received_at = data.get('received_at')
-        if not received_at or time.time() - float(received_at) > 120:
-            return None
-        return data
-
     def state(self, domain):
         domain = self.domain(domain)
         self.ensure_watcher(domain)
         alive = ((self._watcher is not None and self._watcher.poll() is None)
                  or self._pid_alive(domain))
         data = self._read_state(domain)
-        applied = self._read_applied(domain)
-        if applied and (not data or data.get('status') != 'ok'
-                        or float(applied.get('received_at') or 0) >= float(data.get('received_at') or 0)):
-            data = applied
         if not alive:
             return {
                 'ok': True,
@@ -156,6 +142,10 @@ class NavModeService:
                 'domain': domain,
                 'error': '状態監視プロセスが停止しています',
             }
+        writer = (self._watcher if self._watcher_domain == domain else None)
+        if writer is not None and getattr(writer, 'pid', None) is not None and \
+                data and data.get('pid') != writer.pid:
+            data = None
         if not data or data.get('status') != 'ok' or not data.get('mode'):
             return {
                 'ok': True,
@@ -206,6 +196,7 @@ class NavModeService:
             self.ensure_watcher(domain)
             env = dict(os.environ)
             env['ROS_DOMAIN_ID'] = domain
+            env['SIRIUS_NAV_MODE_SPEECH'] = '1' if self.speech_enabled() else '0'
             try:
                 result = subprocess.run(
                     ['bash', str(self.apply_script), mode, '--json'],

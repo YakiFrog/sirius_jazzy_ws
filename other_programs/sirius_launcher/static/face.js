@@ -335,6 +335,35 @@
   dialog.addEventListener('close',syncFacePreview);document.addEventListener('visibilitychange',syncFacePreview);
   $('face-panel-open').addEventListener('click',syncFacePreview);
   dialog.addEventListener('keydown',e=>e.stopPropagation());state={connected:false,running:false,window_visible:false,shortcut_available:false,starting:false};paint();document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll(true);});poll();setInterval(()=>poll(),3000);
+  function initSpeechSettingsCard(){
+   const grid=document.querySelector('#page-settings .settings-grid');
+   if(!grid||document.getElementById('face-speech-settings-card'))return;
+   const card=document.createElement('article');card.id='face-speech-settings-card';card.className='surface settings-card';
+   card.innerHTML='<div class="section-heading"><h2>Siriusの音声</h2></div>'+
+    '<label class="setting-row"><span><b>走行モード変更時に読み上げる</b><small>SiriusFaceの音声APIが接続されている必要があります。設定はLauncher側に保存します。</small></span><input id="face-speech-enabled" type="checkbox"></label>'+
+    '<div class="setting-row"><span><b>音声テスト</b><small id="face-speech-settings-feedback">Siriusに短いテスト文を読み上げさせます。</small></span><button class="hbtn" type="button" id="face-speech-test">テスト読み上げ</button></div>';
+   grid.append(card);
+   const enabled=$('face-speech-enabled'),test=$('face-speech-test'),feedback=$('face-speech-settings-feedback');
+   const setFeedback=(text,bad=false)=>{feedback.textContent=text;feedback.style.color=bad?'var(--red)':'';};
+   async function load(){
+    try{const response=await fetch('/api/face/speech-settings',{cache:'no-store',signal:AbortSignal.timeout(5000)});const data=await response.json();if(!response.ok)throw Error(data.error==='auth'?'Launcherへのログインが必要です':data.error||'設定を取得できません');enabled.checked=Boolean(data.enabled);}
+    catch(error){setFeedback(error.message,true);}
+   }
+   async function save(){
+    enabled.disabled=true;
+    try{const response=await fetch('/api/face/speech-settings',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({enabled:enabled.checked}),signal:AbortSignal.timeout(5000)});const data=await response.json();if(!response.ok)throw Error(data.error||'設定を保存できません');setFeedback(enabled.checked?'走行モード変更時に読み上げます。':'音声通知をオフにしました。');}
+    catch(error){setFeedback(error.message,true);}
+    finally{enabled.disabled=false;}
+   }
+   async function testSpeech(){
+    test.disabled=true;setFeedback('読み上げています…');
+    try{const response=await fetch('/api/face/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'speak',text:'音声テストです。シリウスは正常に喋れます。'}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok||data.error)throw Error(data.error||'読み上げできません');setFeedback('テスト読み上げを送信しました。');}
+    catch(error){setFeedback(error.message,true);}
+    finally{test.disabled=false;}
+   }
+   enabled.onchange=save;test.onclick=testSpeech;load();
+  }
+  initSpeechSettingsCard();
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();

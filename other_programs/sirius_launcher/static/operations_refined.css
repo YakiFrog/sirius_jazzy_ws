@@ -336,3 +336,13 @@ body.refined-ui{padding:var(--app-safe-top) var(--app-safe-right) 0 var(--app-sa
 .refined-ui #sections .btn.run:not(.err){background:linear-gradient(110deg,hsl(var(--tab-hue,218) 65% 58% / var(--card-tint)),transparent 90%),var(--panel)}
 .refined-ui #tabs>.tab{border-color:hsl(var(--tab-hue,218) 60% 58% / .24);background:hsl(var(--tab-hue,218) 65% 58% / .04)}
 .refined-ui #tabs>.tab.active{border-color:hsl(var(--tab-hue,218) 60% 58% / .65);background:hsl(var(--tab-hue,218) 65% 58% / .13)}
+
+/* Keep active preset labels readable at the same button width. */
+:root .refined-ui #page-home .preset>.preset-start[data-state=started]{
+ background:var(--panel);border-color:var(--status-ok);color:var(--status-ok);opacity:1}
+:root .refined-ui #page-home .preset>.preset-start[data-state=partial]{
+ background:var(--accent-bg);border-color:var(--accent);color:var(--accent)}
+.preset-start[data-state=started] .preset-mark,
+.preset-start[data-state=partial] .preset-mark,
+.preset-start[data-state=starting] .preset-mark{display:none}
+.preset-action-label{white-space:nowrap}

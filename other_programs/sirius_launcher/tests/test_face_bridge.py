@@ -215,3 +215,46 @@ def test_worker_sends_typed_grpc_and_blocks_control_tags(monkeypatch):
     result=face_worker.call('/face',dict(action='status'))
     assert result['connected'] and result['speech_ready']
     assert calls[-1]==('speak','[ping]',.4)  # health probe produces no speech
+
+
+def test_speech_presets_load_existing_data_and_persist_authenticated_crud(bridge, tmp_path, monkeypatch):
+    import json
+
+    path = tmp_path / '.config/sirius/face_speech_presets.json'
+    monkeypatch.setattr(bridge, 'speech_presets_path', path)
+    legacy = {'id': 'already-saved', 'text': '保存済みのセリフ'}
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({'version': 1, 'presets': [legacy]}, ensure_ascii=False))
+    endpoint = '/api/face/speech-presets'
+    unauthenticated = client(bridge, False)
+    assert unauthenticated.get(endpoint).status_code == 401
+    assert unauthenticated.post(endpoint, json={'text': '追加'}).status_code == 401
+
+    authenticated = client(bridge)
+    response = authenticated.get(endpoint)
+    assert response.headers['Cache-Control'] == 'no-store'
+    assert response.json['presets'] == [legacy]
+    new = authenticated.post(endpoint, json={'text': '新しいセリフ'}).json['presets'][0]
+    entry = f"{endpoint}/{new['id']}"
+    assert authenticated.put(entry, json={'text': '更新したセリフ'}).status_code == 200
+    reloaded = FaceBridge(tmp_path)
+    monkeypatch.setattr(reloaded, 'speech_presets_path', path)
+    assert client(reloaded).get(endpoint).json['presets'] == [dict(new, text='更新したセリフ'), legacy]
+    assert client(reloaded).delete(entry).json['presets'] == [legacy]
+    assert path.stat().st_mode & 0o777 == 0o600
+
+def test_speech_settings_persist_and_are_auth_guarded(bridge):
+    c=client(bridge)
+    assert c.get('/api/face/speech-settings').json=={'enabled': True}
+    response=c.patch('/api/face/speech-settings',json={'enabled': False})
+    assert response.status_code==200 and response.json=={'enabled': False}
+    assert c.get('/api/face/speech-settings').json=={'enabled': False}
+    assert bridge.speech_settings_path.exists()
+    assert client(bridge,False).get('/api/face/speech-settings').status_code==401
+    assert client(bridge,False).patch('/api/face/speech-settings',json={'enabled': True}).status_code==401
+
+
+def test_speech_settings_reject_non_boolean_value(bridge):
+    response=client(bridge).patch('/api/face/speech-settings',json={'enabled': 'yes'})
+    assert response.status_code==400
+

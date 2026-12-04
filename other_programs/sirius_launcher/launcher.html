@@ -269,14 +269,35 @@ function renderTabs(){const t=document.getElementById('tabs');t.innerHTML='';
  renderQuickStarts();if(LAST_STATUS)paintTabBadges(LAST_STATUS);}
 let PRESET_HIDE_COMMON=false;try{PRESET_HIDE_COMMON=localStorage.getItem('sirius-preset-hide-common')==='1';}catch(e){}
 function syncPresetCommonButton(){const button=document.getElementById('preset-hide-common');if(!button)return;button.setAttribute('aria-pressed',String(PRESET_HIDE_COMMON));button.textContent=PRESET_HIDE_COMMON?'共通を表示':'共通を隠す';button.title=PRESET_HIDE_COMMON?'共通のクイックスタートを表示':'共通のクイックスタートを非表示';}
+const PRESETS_STARTING=new Set();
+function paintQuickStartStatus(st){
+ for(const card of document.querySelectorAll('#presets [data-preset]')){
+  const preset=DATA.presets.find(item=>item.name===card.dataset.preset);
+  const items=[...new Set(preset.items)];
+  const running=items.map(name=>st?.[name]).filter(state=>state?.running);
+  const fromPreset=running.some(state=>state.started_by_presets?.includes(preset.name));
+  const complete=fromPreset&&running.length===items.length;
+  const button=card.querySelector('.preset-start'),label=button.querySelector('.preset-action-label');
+  const busy=PRESETS_STARTING.has(preset.name);
+  card.classList.toggle('busy',busy);
+  const state=busy?'starting':complete?'started':fromPreset?'partial':'idle';
+  button.dataset.state=state;
+  button.disabled=busy;
+  label.textContent={starting:'起動中…',started:'起動済み',partial:'一部起動',idle:'起動'}[state];
+  button.setAttribute('aria-label',busy?preset.name+'を起動中':fromPreset
+   ?preset.name+' '+(complete?'起動済み':'一部起動')+'（'+running.length+'/'+items.length+'件）。未起動分を起動'
+   :preset.name+'を起動');
+  button.title=fromPreset?running.length+' / '+items.length+' 件が稼働中。押すと未起動分を起動します。':'';
+ }
+}
 function renderQuickStarts(){const filter=document.getElementById('preset-category-filter');
  let selected=filter.value;try{selected=localStorage.getItem('sirius-preset-category')||'';}catch(e){}
  let categories=[...new Set(DATA.presets.map(p=>p.category||'その他'))];if(PRESET_HIDE_COMMON)categories=categories.filter(category=>category!=='共通');if(!categories.includes(selected))selected='';
  filter.replaceChildren();['',...categories].forEach(name=>{const option=document.createElement('option');option.value=name;option.textContent=name||'すべての用途';filter.append(option);});filter.value=selected;
  const shown=DATA.presets.filter(pr=>pr.visible!==false&&!(PRESET_HIDE_COMMON&&pr.category==='共通')&&(!selected||pr.category==='共通'||(pr.category||'その他')===selected));
  const p=document.getElementById('presets');p.replaceChildren();
- shown.forEach(pr=>{const b=document.createElement('div');b.className='preset'+(pr.category==='共通'?' preset-common':'');b.style.setProperty('--preset-hue',presetHue(pr.name));b.setAttribute('role','group');b.setAttribute('aria-label',pr.name);
-  const start=document.createElement('button');start.className='preset-start';start.onclick=()=>runPreset(pr.name,b);start.setAttribute('aria-label',pr.name+'を起動');
+ shown.forEach(pr=>{const b=document.createElement('div');b.className='preset'+(pr.category==='共通'?' preset-common':'');b.style.setProperty('--preset-hue',presetHue(pr.name));b.setAttribute('role','group');b.setAttribute('aria-label',pr.name);b.dataset.preset=pr.name;
+  const start=document.createElement('button');start.className='preset-start';start.onclick=()=>runPreset(pr.name);start.setAttribute('aria-label',pr.name+'を起動');
   const mark=document.createElement('span');mark.className='preset-mark';mark.innerHTML=ICONS.play;
   const name=document.createElement('span');name.className='preset-name';name.textContent=pr.name;
   const nameRow=document.createElement('span');nameRow.className='preset-name-row';nameRow.append(name);
@@ -284,12 +305,13 @@ function renderQuickStarts(){const filter=document.getElementById('preset-catego
   const category=document.createElement('span');category.className='preset-category-badge';category.textContent=pr.category||'その他';category.title=category.textContent;
   const copy=document.createElement('span');copy.className='preset-copy';copy.append(nameRow);
   if(pr.note){const note=document.createElement('span');note.className='preset-note';note.textContent=pr.note;note.title=pr.note;copy.append(note);}
-  start.append(mark,document.createTextNode("起動"));
+  const label=document.createElement('span');label.className='preset-action-label';label.textContent='起動';
+  start.append(mark,label);
   const info=document.createElement('button');info.className='preset-info';info.textContent='ⓘ';info.title='起動するプログラムを見る';info.setAttribute('aria-label',pr.name+'の起動内容');info.onclick=()=>showPresetInfo(pr,info);
   b.append(copy);if(pr.category!=='共通')b.append(category);b.append(start,info);p.appendChild(b);});
  if(!shown.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='表示するセットがありません。「編集」で表示を有効にしてください。';p.append(empty);}
  document.getElementById('preset-count').textContent=shown.length+' / '+DATA.presets.length;
- document.getElementById('more-presets').hidden=shown.length<=3;syncPresetCommonButton();}
+ document.getElementById('more-presets').hidden=shown.length<=3;syncPresetCommonButton();paintQuickStartStatus(LAST_STATUS);}
 (function(){const button=document.getElementById('preset-hide-common');if(!button)return;button.onclick=()=>{PRESET_HIDE_COMMON=!PRESET_HIDE_COMMON;try{localStorage.setItem('sirius-preset-hide-common',PRESET_HIDE_COMMON?'1':'0');}catch(e){}filterQuickStarts();};syncPresetCommonButton();})();
 function filterQuickStarts(){try{localStorage.setItem('sirius-preset-category',document.getElementById('preset-category-filter').value);}catch(e){}
  document.body.classList.remove('show-all-presets');document.getElementById('more-presets').textContent='すべてのプリセットを見る';renderQuickStarts();}
@@ -363,7 +385,7 @@ function render(){const g=DATA.groups[TAB];const v=document.getElementById('view
   h.onclick=()=>{const closed=!h.classList.contains('closed');h.classList.toggle('closed',closed);body.classList.toggle('hidden',closed);COLLAPSED[key]=closed;};
   sec.appendChild(h);sec.appendChild(body);secs.appendChild(sec);});
  if(!items.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=hiddenCount?'このタブのプログラムはすべて非表示です。非表示リストから戻せます。':'このタブにプログラムがありません。';secs.appendChild(empty);}}
-async function refreshStatus(){if(!DATA)return;const st=await api('/api/status');LAST_STATUS=st;paintSummary(st);
+async function refreshStatus(){if(!DATA)return;const st=await api('/api/status');LAST_STATUS=st;paintSummary(st);paintQuickStartStatus(st);
  let errTotal=0;
  document.querySelectorAll('.btn').forEach(b=>{const n=b.id.replace('btn_','');const s=st[n];
   const run=s&&s.running, err=s&&s.error, op=OPS[n];
@@ -448,14 +470,15 @@ async function bulkPrograms(action){
 async function restartServer(){if(!confirm('Webサーバー（SiriusLauncher Web）を再起動しますか？\n起動中のプロセスは維持されます。'))return;
  try{await api('/api/restart_server',{});}catch(e){}
  setTimeout(()=>location.reload(),3000);}
-async function runPreset(n,el){if(el&&el.classList.contains('busy'))return;if(el){el.classList.add('busy');(el.querySelector('.preset-name')||el).textContent='起動中… '+n;}
+async function runPreset(n){if(PRESETS_STARTING.has(n))return;
+ PRESETS_STARTING.add(n);paintQuickStartStatus(LAST_STATUS);
  try{const res=await api('/api/preset',{name:n,domain:dom()});
   if(res&&(res.started||res.skipped||res.failed)){const started=(res.started||[]).length,skipped=(res.skipped||[]).length,failed=(res.failed||[]).length;
    const parts=[];if(started)parts.push('起動 '+started+'件');if(skipped)parts.push('起動済み '+skipped+'件');if(failed)parts.push('失敗 '+failed+'件');
    toast('プリセット '+n+': '+(parts.join(' / ')||'変更なし'),failed>0);}
   else toast('プリセット実行: '+n);
  }catch(e){toast('プリセットに失敗: '+n,true);}
- finally{if(el){el.classList.remove('busy');renderTabs();}refresh();}}
+ finally{PRESETS_STARTING.delete(n);paintQuickStartStatus(LAST_STATUS);refresh();}}
 let LOG_NAME=null,LOG_REQUEST=0,LOG_FOCUS=false,LOG_BUSY=false,LOG_PAUSED=false,LOG_DRAGGING=false,LOG_TEXT=null;
 function logHasSelection(){const out=document.getElementById('logout'),sel=window.getSelection();
  return !!(sel&&!sel.isCollapsed&&sel.rangeCount&&sel.getRangeAt(0).intersectsNode(out));}
@@ -578,4 +601,4 @@ function colorizeLog(s){const safe=esc(s||'');return safe.replace(/\b(FATAL|CRIT
 
 
 </script>
-<script src="/static/tf.js"></script><script src="/static/navigation_diagnostics.js"></script><script src="/static/visualization.js"></script><script src="/static/teleop.js"></script><script src="/static/preset_editor.js?v=20261126-collapsed"></script><script src="/static/console.js?v=20261128-estop-freshness"></script><script src="/static/nav_mode.js?v=20261129-route-controls-final"></script><script src="/static/face.js?v=20261129-voice-input"></script><script src="/static/ear.js"></script><script src="/static/vendor/xterm/xterm.js"></script><script src="/static/vendor/xterm/addon-fit.js"></script><script src="/static/terminal_panes.js"></script><script src="/static/terminal.js"></script><script src="/static/topics.js"></script><script src="/static/documentation.js"></script><script src="/static/vendor/marked.umd.js"></script><script src="/static/vendor/purify.min.js"></script><script src="/static/documentation_notes.js"></script><script src="/static/file_editor.js"></script><script src="/static/map_editor.js?v=20261129-stop-resume-face-help"></script><script src="/static/files.js?v=20261204-bag-replay-preview"></script><script src="/static/shortcuts.js"></script><script src="/static/lifecycle_model.js?v=20261126-auto-activation"></script><script src="/static/lifecycle.js?v=20261126-auto-activation"></script><script src="/static/app_split_layout.js"></script><script src="/static/app_split.js"></script><script src="/static/header_compact.js?v=20261125-battery-runtime"></script><script src="/static/operations_home.js?v=20261126-lifecycle-warning"></script><script src="/static/operations_refined.js?v=20261126-camera-status"></script></body></html>
+<script src="/static/tf.js"></script><script src="/static/navigation_diagnostics.js?v=20261204-event-speech"></script><script src="/static/visualization.js"></script><script src="/static/teleop.js?v=20261204-stop-keeps-control"></script><script src="/static/preset_editor.js?v=20261126-collapsed"></script><script src="/static/console.js?v=20261128-estop-freshness"></script><script src="/static/nav_mode.js?v=20261129-route-controls-final"></script><script src="/static/face.js?v=20261204-speech-settings"></script><script src="/static/ear.js"></script><script src="/static/vendor/xterm/xterm.js"></script><script src="/static/vendor/xterm/addon-fit.js"></script><script src="/static/terminal_panes.js"></script><script src="/static/terminal.js"></script><script src="/static/topics.js"></script><script src="/static/documentation.js"></script><script src="/static/vendor/marked.umd.js"></script><script src="/static/vendor/purify.min.js"></script><script src="/static/documentation_notes.js"></script><script src="/static/file_editor.js"></script><script src="/static/map_editor.js?v=20261129-stop-resume-face-help"></script><script src="/static/files.js?v=20261204-bag-replay-preview"></script><script src="/static/shortcuts.js"></script><script src="/static/lifecycle_model.js?v=20261126-auto-activation"></script><script src="/static/lifecycle.js?v=20261126-auto-activation"></script><script src="/static/app_split_layout.js"></script><script src="/static/app_split.js"></script><script src="/static/header_compact.js?v=20261125-battery-runtime"></script><script src="/static/operations_home.js?v=20261126-lifecycle-warning"></script><script src="/static/operations_refined.js?v=20261204-preset-retry"></script></body></html>

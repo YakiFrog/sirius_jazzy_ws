@@ -69,6 +69,9 @@ struct Parameters
   double sirius_low_speed_rotate_linear_threshold;
   double sirius_low_speed_rotate_heading_deadband;
   double sirius_low_speed_rotate_lookahead;
+  // Minimum absolute angular command while rotating to heading. This keeps
+  // the wheel command above the motor deadband at the start of a turn.
+  double sirius_min_rotate_angular_vel;
 };
 
 /**

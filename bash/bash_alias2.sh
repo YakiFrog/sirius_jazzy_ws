@@ -1,5 +1,5 @@
 # PRESET: フルセンサ &  sf_real
-# PRESET_ITEMS: roboteq,velodyne,hokuyo,imu,sf_real,odom_path_real,foxglove,tf_real
+# PRESET_ITEMS: roboteq,velodyne,hokuyo,imu,sf_real,odom_path_real,foxglove,points_preview,tf_real
 # PRESET_UI: {"category": "共通", "visible": true, "note": ""}
 
 # PRESET: 現実自律移動セット
@@ -23,7 +23,7 @@
 # PRESET_UI: {"category": "シミュレーション", "visible": true, "note": ""}
 
 # PRESET: フルセンサ & FastLIO-自己位置推定
-# PRESET_ITEMS: roboteq,velodyne,imu,odom_path_real,foxglove,hokuyo,lio3d_lite,rviz2real
+# PRESET_ITEMS: roboteq,velodyne,imu,odom_path_real,foxglove,points_preview,hokuyo,lio3d_lite,rviz2real
 # PRESET_UI: {"category": "共通", "visible": true, "note": ""}
 
 # PRESET: 実機オフライン録画準備 (録画は別ボタン)
@@ -43,7 +43,7 @@
 # PRESET_UI: {"category": "自律移動", "visible": true, "note": ""}
 
 # PRESET: 3D地図で自己位置推定（実機・録画は別）
-# PRESET_ITEMS: roboteq,velodyne,imu,tf_real,lio3d_loc,loc3d,foxglove
+# PRESET_ITEMS: roboteq,velodyne,imu,tf_real,lio3d_loc,loc3d,foxglove,points_preview
 # PRESET_UI: {"category": "自己位置推定", "visible": true, "note": ""}
 
 # PRESET: 3D地図生成セット(Webシミュ)

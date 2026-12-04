@@ -115,6 +115,9 @@ ParameterHandler::ParameterHandler(
   declare_parameter_if_not_declared(
     node, plugin_name_ + ".sirius_low_speed_rotate_lookahead",
     rclcpp::ParameterValue(0.35));
+  declare_parameter_if_not_declared(
+    node, plugin_name_ + ".sirius_min_rotate_angular_vel",
+    rclcpp::ParameterValue(0.0));
 
   node->get_parameter(plugin_name_ + ".desired_linear_vel", params_.desired_linear_vel);
   params_.base_desired_linear_vel = params_.desired_linear_vel;
@@ -208,6 +211,9 @@ ParameterHandler::ParameterHandler(
   node->get_parameter(
     plugin_name_ + ".sirius_low_speed_rotate_lookahead",
     params_.sirius_low_speed_rotate_lookahead);
+  node->get_parameter(
+    plugin_name_ + ".sirius_min_rotate_angular_vel",
+    params_.sirius_min_rotate_angular_vel);
 
   if (params_.inflation_cost_scaling_factor <= 0.0) {
     RCLCPP_WARN(
@@ -294,6 +300,8 @@ ParameterHandler::dynamicParametersCallback(
         params_.sirius_low_speed_rotate_heading_deadband = parameter.as_double();
       } else if (name == plugin_name_ + ".sirius_low_speed_rotate_lookahead") {
         params_.sirius_low_speed_rotate_lookahead = parameter.as_double();
+      } else if (name == plugin_name_ + ".sirius_min_rotate_angular_vel") {
+        params_.sirius_min_rotate_angular_vel = parameter.as_double();
       }
     } else if (type == ParameterType::PARAMETER_BOOL) {
       if (name == plugin_name_ + ".use_velocity_scaled_lookahead_dist") {

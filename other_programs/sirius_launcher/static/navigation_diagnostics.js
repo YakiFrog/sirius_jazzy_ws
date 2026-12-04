@@ -106,11 +106,12 @@ if (typeof module !== 'undefined') module.exports = {navigationDiagnosticState,n
 if (typeof document !== 'undefined') (() => {
   const host = document.querySelector('.top-status');
   if (!host || document.getElementById('navigation-diagnostics-button')) return;
-  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/static/navigation_diagnostics.css'; document.head.append(style);
+  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/static/navigation_diagnostics.css?v=20261204-speech-toggle'; document.head.append(style);
   const button = document.createElement('button'); button.id = 'navigation-diagnostics-button'; button.type = 'button'; button.dataset.tone = 'unknown';
   button.innerHTML = '<span>走行診断</span><b class="nav-diag-badge">未確認</b>'; button.setAttribute('aria-haspopup', 'dialog'); host.append(button);
   const dialog = document.createElement('dialog'); dialog.id = 'navigation-diagnostics-dialog'; dialog.setAttribute('aria-labelledby', 'nav-diag-title');
   dialog.innerHTML = `<div class="nav-diag-heading"><div><small>LIVE / 読み取り専用</small><h2 id="nav-diag-title">走行診断</h2></div><button type="button">閉じる</button></div>
+    <div class="nav-diag-speech-row"><label><input type="checkbox" id="nav-diag-speech-enabled"> 読み上げ</label><small id="nav-diag-speech-feedback">走行モード変更時にSiriusが読み上げます</small></div>
     <section id="nav-diag-summary" data-tone="unknown" role="status"><span id="nav-diag-overall-badge" class="nav-diag-badge">未確認</span><div><h3 id="nav-diag-overall-title">現在の走行状態は未確認</h3><p id="nav-diag-overall-detail">受信待ち</p></div></section>
     <div class="nav-diag-legend"><span data-tone="ok">確認済み</span><span data-tone="blocked">停止要因</span><span data-tone="attention">要確認</span><span data-tone="idle">待機</span><span data-tone="unknown">未確認</span></div>
     <h3 class="nav-diag-section-title">まず、走行を止める要因を確認</h3><div class="nav-diag-gates"></div>
@@ -127,6 +128,54 @@ if (typeof document !== 'undefined') (() => {
   const issuesMore=preflightPanel.querySelector('.nav-diag-issues-more');
   issuesMore.onclick=()=>{breakdown.open=true;breakdown.scrollIntoView({block:'nearest'});};
   document.body.append(dialog);
+  const speechEnabled = dialog.querySelector('#nav-diag-speech-enabled');
+  const speechFeedback = dialog.querySelector('#nav-diag-speech-feedback');
+  async function loadSpeechSetting() {
+    try {
+      const response = await fetch('/api/face/speech-settings', {cache:'no-store', signal:AbortSignal.timeout(5000)});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error === 'auth' ? 'ログインが必要です' : (data.error || '設定を取得できません'));
+      speechEnabled.checked = Boolean(data.enabled);
+      speechFeedback.textContent = data.enabled ? '走行モード変更時にSiriusが読み上げます' : '読み上げはオフです';
+    } catch (error) { speechFeedback.textContent = error.message; }
+  }
+  async function saveSpeechSetting() {
+    speechEnabled.disabled = true;
+    try {
+      const response = await fetch('/api/face/speech-settings', {method:'PATCH', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({enabled:speechEnabled.checked}), signal:AbortSignal.timeout(5000)});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || '設定を保存できません');
+      speechFeedback.textContent = data.enabled ? '走行モード変更時にSiriusが読み上げます' : '読み上げはオフです';
+    } catch (error) { speechFeedback.textContent = error.message; }
+    finally { speechEnabled.disabled = false; }
+  }
+  speechEnabled.addEventListener('change', saveSpeechSetting);
+  loadSpeechSetting();
+  let lastSpokenNavigationEvent = '';
+  let lastSpokenNavigationAt = 0;
+  async function speakNavigationEvent(entry) {
+    const value = entry && entry.value;
+    if (!entry || !entry.fresh || entry.age > 5 || !value || !value.text) return;
+    const text = String(value.text);
+    const failure = /(timed out|timeout|failed to create a plan|planner.*(fail|timeout)|compute_path.*fail|goal.*(fail|abort)|aborted|no valid control)/i.test(text);
+    if (!failure) return;
+    const key = String(value.node || '') + '|' + text;
+    const now = Date.now();
+    if (key === lastSpokenNavigationEvent && now - lastSpokenNavigationAt < 30000) return;
+    lastSpokenNavigationEvent = key; lastSpokenNavigationAt = now;
+    try {
+      const settings = await fetch('/api/face/speech-settings', {cache:'no-store', signal:AbortSignal.timeout(4000)});
+      const config = await settings.json();
+      if (!settings.ok || !config.enabled) return;
+      const planner = /(plan|planner|compute_path|経路)/i.test(text + ' ' + (value.node || ''));
+      const message = planner
+        ? '経路の生成に失敗したのだ。周囲と地図を確認するのだ。'
+        : '走行に失敗したのだ。状態を確認してほしいのだ。';
+      await fetch('/api/face/action', {method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'speak', text:message}), signal:AbortSignal.timeout(8000)});
+    } catch (error) { /* speech is best-effort and must not affect navigation */ }
+  }
   const definitions = [
     ['goal', 'ゴール受付', '目標位置をNav2が受け取る', '/navigate_to_pose/_action/status'],
     ['path', '経路生成', '目的地までの道筋を作る', '/plan'],
@@ -237,6 +286,7 @@ if (typeof document !== 'undefined') (() => {
       }
     }
     const event = stages.event || {}; document.getElementById('nav-diag-event').textContent = event.value ? '[' + event.value.node + '] ' + event.value.text + '（' + event.age.toFixed(1) + '秒前）' : '通知は未取得です';
+    speakNavigationEvent(event);
   }
   let busy = false, lastPoll = 0;
   async function refresh(force = false) {
@@ -249,7 +299,7 @@ if (typeof document !== 'undefined') (() => {
     } catch (error) { render(null, '診断データを受信できません：' + error.message); }
     finally { busy = false; }
   }
-  button.addEventListener('click', () => { dialog.showModal(); refresh(true); });
+  button.addEventListener('click', () => { dialog.showModal(); loadSpeechSetting(); refresh(true); });
   dialog.querySelector('.nav-diag-heading button').addEventListener('click', () => dialog.close());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(true); });
   render(null); refresh(true); setInterval(refresh, 1000);

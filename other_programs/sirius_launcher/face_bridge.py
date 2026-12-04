@@ -8,8 +8,10 @@ import shutil
 import signal
 import socket
 import subprocess
+import tempfile
 import threading
 import time
+from uuid import uuid4
 
 from flask import Blueprint, Response, jsonify, request
 from fullscreen_workspace import ensure_fullscreen
@@ -17,6 +19,8 @@ from launcher_windows import launcher_windows
 
 EXPRESSIONS = {'normal', 'happy', 'angry', 'sad', 'surprised', 'cat', 'wink', 'pien',
                'sleeping', 'battery', 'failure', 'hurt'}
+SPEECH_LIMIT = 140
+SPEECH_PRESET_LIMIT = 50
 GAZE = {'center': (.5, .5), 'left': (.15, .5), 'right': (.85, .5),
         'up': (.5, .15), 'down': (.5, .85)}
 
@@ -38,6 +42,147 @@ class FaceBridge:
         self.preview_lock = threading.Lock()
         self.preview_cached = None
         self.preview_at = 0
+
+        self.speech_lock = threading.Lock()
+        self.speech_presets_path = Path(
+            os.environ.get('SIRIUS_FACE_SPEECH_PRESETS')
+            or self.home/'.config/sirius/face_speech_presets.json')
+        self.speech_settings_path = Path(
+            os.environ.get('SIRIUS_FACE_SPEECH_SETTINGS')
+            or self.home/'.config/sirius/face_speech_settings.json')
+
+    @staticmethod
+    def speech_text(value):
+        if not isinstance(value, str):
+            raise ValueError('セリフを文字で入力してください')
+        text = value.strip()
+        if not text or len(text) > SPEECH_LIMIT:
+            raise ValueError(f'セリフは1〜{SPEECH_LIMIT}文字で入力してください')
+        if '[' in text or ']' in text:
+            raise ValueError('読み上げセリフには制御タグを使えません')
+        return text
+
+    def _read_speech_presets(self):
+        try:
+            data = json.loads(self.speech_presets_path.read_text(encoding='utf-8'))
+        except FileNotFoundError:
+            return []
+        except (OSError, ValueError) as error:
+            raise FaceError('保存済みセリフプリセットを読み込めません') from error
+        rows = data.get('presets') if isinstance(data, dict) else data
+        if not isinstance(rows, list):
+            raise FaceError('保存済みセリフプリセットの形式が不正です')
+        presets, texts = [], set()
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            try:
+                text = self.speech_text(row.get('text'))
+            except ValueError:
+                continue
+            if text in texts:
+                continue
+            preset_id = row.get('id')
+            if not isinstance(preset_id, str) or not preset_id.strip():
+                preset_id = uuid4().hex
+            presets.append({'id': preset_id, 'text': text})
+            texts.add(text)
+            if len(presets) >= SPEECH_PRESET_LIMIT:
+                break
+        return presets
+
+    def _write_speech_presets(self, presets):
+        path = self.speech_presets_path
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        payload = json.dumps({'version': 1, 'presets': presets}, ensure_ascii=False, indent=2) + '\n'
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent,
+                                         prefix='.face-speech-', delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+                os.replace(temporary, path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+
+    def speech_presets(self):
+        with self.speech_lock:
+            return self._read_speech_presets()
+    def speech_settings(self):
+        try:
+            data = json.loads(self.speech_settings_path.read_text(encoding='utf-8'))
+        except (FileNotFoundError, OSError, ValueError):
+            return {'enabled': True}
+        return {'enabled': bool(data.get('enabled', True)) if isinstance(data, dict) else True}
+
+    def update_speech_settings(self, data):
+        if not isinstance(data, dict) or not isinstance(data.get('enabled'), bool):
+            raise ValueError('音声通知の設定が不正です')
+        path = self.speech_settings_path
+        path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        payload = json.dumps({'version': 1, 'enabled': data['enabled']},
+                             ensure_ascii=False, indent=2) + '\n'
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent,
+                                         prefix='.face-speech-settings-', delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+                os.replace(temporary, path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        try:
+            os.chmod(path, 0o600)
+        except OSError:
+            pass
+        with self.lock:
+            self.cached = None
+        return {'enabled': data['enabled']}
+
+
+    def add_speech_preset(self, text):
+        text = self.speech_text(text)
+        with self.speech_lock:
+            presets = self._read_speech_presets()
+            if any(item['text'] == text for item in presets):
+                return presets
+            if len(presets) >= SPEECH_PRESET_LIMIT:
+                raise ValueError(f'セリフプリセットは{SPEECH_PRESET_LIMIT}件までです')
+            presets.insert(0, {'id': uuid4().hex, 'text': text})
+            self._write_speech_presets(presets)
+            return presets
+
+    def update_speech_preset(self, preset_id, text):
+        if not isinstance(preset_id, str) or not preset_id:
+            raise ValueError('編集するセリフプリセットを指定してください')
+        text = self.speech_text(text)
+        with self.speech_lock:
+            presets = self._read_speech_presets()
+            target = next((item for item in presets if item['id'] == preset_id), None)
+            if target is None:
+                raise FileNotFoundError('編集するセリフプリセットが見つかりません')
+            if any(item['id'] != preset_id and item['text'] == text for item in presets):
+                raise ValueError('同じセリフがすでに登録されています')
+            if target['text'] != text:
+                target['text'] = text
+                self._write_speech_presets(presets)
+            return presets
+
+    def delete_speech_preset(self, preset_id):
+        if not isinstance(preset_id, str) or not preset_id:
+            raise ValueError('削除するセリフプリセットを指定してください')
+        with self.speech_lock:
+            presets = self._read_speech_presets()
+            remaining = [item for item in presets if item['id'] != preset_id]
+            if len(remaining) != len(presets):
+                self._write_speech_presets(remaining)
+            return remaining
 
     def preview(self):
         """A small, fresh snapshot of the actual Face window; never the desktop."""
@@ -295,6 +440,7 @@ class FaceBridge:
                 except FaceError as error:
                     state['error'] = str(error)
             state['speech_ready'] = state['connected'] and bool(state.get('speech_ready'))
+            state['speech_enabled'] = self.speech_settings()['enabled']
             self.cached, self.cached_at = state, time.monotonic()
             return dict(state)
 
@@ -401,5 +547,84 @@ def register_face(app, auth_ok, bridge=None):
             return jsonify(error=str(error)), 400
         except (FaceError, OSError, subprocess.SubprocessError) as error:
             return jsonify(error=str(error)), 503
+
+    @bp.get('/api/face/speech-settings')
+    def speech_settings():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        response = jsonify(bridge.speech_settings())
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @bp.patch('/api/face/speech-settings')
+    def update_speech_settings():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        try:
+            response = jsonify(bridge.update_speech_settings(request.get_json(silent=True)))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @bp.get('/api/face/speech-presets')
+    def speech_presets():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        try:
+            response = jsonify(presets=bridge.speech_presets())
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @bp.post('/api/face/speech-presets')
+    def add_speech_preset():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify(error='セリフを入力してください'), 400
+        try:
+            response = jsonify(presets=bridge.add_speech_preset(body.get('text')))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response.headers['Cache-Control'] = 'no-store'
+        return response, 201
+
+    @bp.route('/api/face/speech-presets/<preset_id>', methods=['PUT', 'PATCH'])
+    def update_speech_preset(preset_id):
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict):
+            return jsonify(error='セリフを入力してください'), 400
+        try:
+            response = jsonify(presets=bridge.update_speech_preset(preset_id, body.get('text')))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except FileNotFoundError as error:
+            return jsonify(error=str(error)), 404
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
+    @bp.delete('/api/face/speech-presets/<preset_id>')
+    def delete_speech_preset(preset_id):
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        try:
+            response = jsonify(presets=bridge.delete_speech_preset(preset_id))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response.headers['Cache-Control'] = 'no-store'
+        return response
 
     app.register_blueprint(bp)

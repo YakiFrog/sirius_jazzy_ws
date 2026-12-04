@@ -67,6 +67,22 @@ def test_state_waits_without_mode_instead_of_guessing(service, tmp_path, monkeyp
     assert result['label'] is None
 
 
+def test_restart_does_not_reuse_last_applied_mode(service, tmp_path, monkeypatch):
+    state_path = tmp_path / 'state.json'
+    applied_path = tmp_path / 'applied.json'
+    monkeypatch.setattr(service, '_state_path', lambda domain: state_path)
+    monkeypatch.setattr(service, '_applied_path', lambda domain: applied_path, raising=False)
+    service._watcher = Watcher(True)
+    service._watcher_domain = '208'
+    applied_path.write_text(json.dumps({
+        'status': 'ok', 'mode': 'wait_normal', 'received_at': 9999999999,
+    }))
+    state_path.write_text(json.dumps({'status': 'waiting', 'mode': None, 'received_at': 1}))
+    assert service.state('208')['mode'] is None
+    state_path.write_text(json.dumps({'status': 'ok', 'mode': 'normal', 'received_at': 2}))
+    assert service.state('208')['mode'] == 'normal'
+
+
 def test_state_unavailable_when_watcher_stops(service, tmp_path, monkeypatch):
     monkeypatch.setattr(service, '_state_path', lambda domain: tmp_path / 'state.json')
     service._watcher = Watcher(False)
@@ -144,3 +160,20 @@ def test_invalid_domain_and_mode_are_rejected(service):
     result, status = service.apply('not-a-mode', '207')
     assert status == 400
     assert result['ok'] is False
+
+def test_apply_passes_speech_setting_to_mode_script(service, monkeypatch, tmp_path):
+    settings=tmp_path/'speech.json'
+    settings.write_text('{"enabled": false}')
+    monkeypatch.setattr(service,'speech_settings_path',settings)
+    seen={}
+    payload={'ok':True,'mode':'normal','label':'通常','speed':0.9,'audio':{'ok':True,'skipped':True},'errors':[]}
+    class Done:
+        returncode=0;stdout=json.dumps(payload);stderr=''
+    def run(*args,**kwargs):
+        seen.update(kwargs.get('env') or {})
+        return Done()
+    monkeypatch.setattr('nav_mode_service.subprocess.run',run)
+    monkeypatch.setattr(service,'state',lambda domain:{'ok':True,'status':'ok','mode':'normal','label':'通常','speed':0.9,'domain':domain})
+    service.apply('normal','205')
+    assert seen['SIRIUS_NAV_MODE_SPEECH']=='0'
+

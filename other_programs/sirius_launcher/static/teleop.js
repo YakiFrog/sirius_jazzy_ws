@@ -1,5 +1,5 @@
 'use strict';
-const DRIVE={session:'',seq:0,enabled:false,wantEnabled:false,pendingArm:false,visible:false,heartbeatBusy:false,lastReply:0,state:null};
+const DRIVE={session:'',seq:0,enabled:false,wantEnabled:false,pendingArm:false,stopping:false,visible:false,heartbeatBusy:false,lastReply:0,state:null,disabledReason:''};
 const DRIVE_KEYS={ArrowUp:65,ArrowDown:66,ArrowLeft:68,ArrowRight:67,',':44,'.':46};
 function driveSession(){return crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('');}
 function drivePaint(state){
@@ -13,11 +13,13 @@ function drivePaint(state){
   const changingRoute=!s.enabled&&s.route_mode&&s.route_mode!==routeChoice.value;
   const blocked=s.blocked&&!(changingRoute&&s.blocked===s.route_blocked)?s.blocked:'';
   const status=document.getElementById('drive-status');
-  status.textContent=s.error||blocked||(s.enabled&&!s.owned?'別の画面で操作中':active?'操作中':changingRoute?'有効化時に選択した接続を確認します':'操作は無効です');
+  const stationary=[s.linear,s.angular,s.target_linear,s.target_angular].every(speed=>speed===0);
+  const activeStatus=DRIVE.stopping?'停止指令を確認中':stationary?'停止中・操作は有効です':'操作中';
+  status.textContent=s.error||blocked||(s.enabled&&!s.owned?'別の画面で操作中':active?activeStatus:DRIVE.disabledReason||(changingRoute?'有効化時に選択した接続を確認します':'操作は無効です'));
   status.classList.toggle('drive-blocked',!!(s.error||blocked));
   document.getElementById('drive-arm').textContent=active?'操作を無効にする':'操作を有効にする';
   document.getElementById('drive-arm').disabled=DRIVE.pendingArm||(!active&&!!(blocked||s.enabled));
-  document.querySelectorAll('[data-drive-key]').forEach(b=>b.disabled=!active);
+  document.querySelectorAll('[data-drive-key]').forEach(b=>b.disabled=!active||DRIVE.stopping);
   const number=(v,d)=>Number.isFinite(v)?v.toFixed(d):'0.'+'0'.repeat(d);
   for(const [id,key,d] of [['drive-linear','linear',2],['drive-angular','angular',3],['drive-target-linear','target_linear',2],['drive-target-angular','target_angular',3]]){
     document.getElementById(id).textContent=number(s[key],d);
@@ -31,14 +33,28 @@ async function driveRequest(action,key){
   const body={action,session:DRIVE.session,seq:++DRIVE.seq,domain:dom()};
   if(action==='arm')body.route_mode=document.getElementById('drive-route-mode').value;
   if(key!==undefined)body.key=key;
-  const response=await fetch('/api/teleop',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(body),signal:AbortSignal.timeout(900)});
-  const state=await response.json();
-  if(body.session!==DRIVE.session||body.seq<DRIVE.lastReply)return state;
+  const superseded=()=>body.session!==DRIVE.session||body.seq<DRIVE.lastReply||
+    (DRIVE.stopping&&(action==='heartbeat'||action==='key'));
+  let response,state;
+  try{
+    response=await fetch('/api/teleop',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:AbortSignal.timeout(900)});
+    state=await response.json();
+  }catch(error){
+    if(superseded())return;
+    throw new Error('速度指令の応答を確認できません');
+  }
+  if(superseded())return;
+  if(response.status===409&&state.error==='古い操作を破棄しました'&&
+      body.seq<DRIVE.seq&&(action==='heartbeat'||action==='key'))return;
   DRIVE.lastReply=body.seq;
   if(!response.ok||!state.ok){
-    DRIVE.enabled=false;drivePaint({...state,error:state.error||'速度指令を確認できません'});
-    throw new Error(state.error||'速度指令を確認できません');
+    const lostControl=!state.enabled&&state.error==='先に操作を有効にしてください';
+    throw new Error((lostControl&&(state.blocked||state.reason))||state.error||'速度指令を確認できません');
+  }
+  if(DRIVE.wantEnabled&&(!state.enabled||!state.owned)){
+    driveDisable(state.blocked||state.reason||'操作の有効状態を確認できません');
+    return;
   }
   DRIVE.enabled=!!(DRIVE.wantEnabled&&state.enabled&&state.owned);
   drivePaint(state);
@@ -46,40 +62,48 @@ async function driveRequest(action,key){
 }
 async function driveArm(){
   if(DRIVE.enabled){driveDisable();return;}
-  if(DRIVE.pendingArm)return;
-  DRIVE.session=driveSession();DRIVE.seq=0;DRIVE.lastReply=0;DRIVE.wantEnabled=true;DRIVE.pendingArm=true;drivePaint();
+  if(DRIVE.pendingArm||DRIVE.stopping)return;
+  DRIVE.session=driveSession();DRIVE.seq=0;DRIVE.lastReply=0;DRIVE.wantEnabled=true;DRIVE.pendingArm=true;DRIVE.disabledReason='';drivePaint();
   try{await driveRequest('arm');document.getElementById('drive-panel').focus({preventScroll:true});}
   catch(error){driveDisable(error.message);}
   finally{DRIVE.pendingArm=false;drivePaint();}
 }
 function driveDisable(reason){
-  const shouldSend=DRIVE.enabled||DRIVE.pendingArm;
+  const shouldSend=DRIVE.wantEnabled||DRIVE.pendingArm;
   DRIVE.enabled=false;DRIVE.wantEnabled=false;DRIVE.pendingArm=false;
+  DRIVE.disabledReason=reason||DRIVE.disabledReason;
   drivePaint({...DRIVE.state,enabled:false,owned:false,linear:0,angular:0,target_linear:0,target_angular:0,
     reason:reason||'操作は無効です',error:reason||''});
   if(shouldSend)driveRequest('disable').catch(()=>{});
 }
 async function driveKey(key){
-  if(!DRIVE.enabled)return;
+  if(!DRIVE.enabled||DRIVE.stopping)return;
   try{await driveRequest('key',key);}catch(error){driveDisable(error.message);}
 }
 async function driveStop(){
-  DRIVE.wantEnabled=DRIVE.enabled&&!DRIVE.pendingArm;DRIVE.pendingArm=false;
+  if(DRIVE.stopping)return;
+  if(DRIVE.pendingArm)driveDisable();
+  DRIVE.stopping=true;
   drivePaint({...DRIVE.state,linear:0,angular:0,target_linear:0,target_angular:0});
   try{await driveRequest('stop');}catch(error){driveDisable(error.message);}
+  finally{DRIVE.stopping=false;drivePaint();}
 }
 async function drivePoll(){
-  if(!DRIVE.visible||document.hidden)return;
-  const sequence=DRIVE.seq;
+  if(!DRIVE.visible||document.hidden||DRIVE.stopping||(DRIVE.wantEnabled&&DRIVE.lastReply<DRIVE.seq))return;
+  const session=DRIVE.session,sequence=DRIVE.seq;
+  const isCurrent=()=>session===DRIVE.session&&sequence===DRIVE.seq;
   try{
-    const response=await fetch('/api/teleop/status?session='+encodeURIComponent(DRIVE.session),{cache:'no-store',signal:AbortSignal.timeout(2000)});
+    const response=await fetch('/api/teleop/status?session='+encodeURIComponent(session),{cache:'no-store',signal:AbortSignal.timeout(2000)});
     if(!response.ok)throw new Error('状態を確認できません');
     const state=await response.json();
-    if(sequence!==DRIVE.seq)return;
+    if(!isCurrent())return;
     // Only a command acknowledgement can enable this browser.
-    if(DRIVE.enabled&&(!state.enabled||!state.owned||state.blocked))DRIVE.enabled=false;
+    if(DRIVE.enabled&&(!state.enabled||!state.owned||state.blocked)){
+      driveDisable(state.blocked||state.reason||'操作の有効状態を確認できません');
+      return;
+    }
     drivePaint(state);
-  }catch(error){driveDisable('接続を確認できません');}
+  }catch(error){if(isCurrent())driveDisable('接続を確認できません');}
 }
 const DRIVE_PANEL=document.getElementById('drive-panel');
 const DRIVE_ANCHOR=document.createComment('docked teleop position');
@@ -153,9 +177,9 @@ document.addEventListener('keydown',event=>{
   const key=DRIVE_KEYS[event.key];if(key===undefined)return;
   event.preventDefault();if(!event.repeat)driveKey(key);
 });
-window.addEventListener('blur',()=>driveDisable());
-document.addEventListener('focusin',event=>{if(DRIVE.enabled&&event.target.closest('input,textarea,select,[contenteditable]'))driveDisable();});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)driveDisable();});
+window.addEventListener('blur',()=>{if(DRIVE.wantEnabled)driveDisable('ウィンドウからフォーカスが外れたため操作を解除しました');});
+document.addEventListener('focusin',event=>{if(DRIVE.wantEnabled&&event.target.closest('input,textarea,select,[contenteditable]'))driveDisable('入力欄に移動したため操作を解除しました');});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&DRIVE.wantEnabled)driveDisable('画面が非表示になったため操作を解除しました');});
 document.getElementById('domain').addEventListener('change',()=>driveDisable());
 window.addEventListener('pagehide',()=>{
   if(!DRIVE.session)return;
@@ -163,7 +187,7 @@ window.addEventListener('pagehide',()=>{
   DRIVE.enabled=false;DRIVE.wantEnabled=false;
 });
 setInterval(async()=>{
-  if(!DRIVE.enabled||DRIVE.heartbeatBusy)return;
+  if(!DRIVE.enabled||DRIVE.stopping||DRIVE.heartbeatBusy)return;
   DRIVE.heartbeatBusy=true;
   try{await driveRequest('heartbeat');}catch(error){driveDisable(error.message);}
   finally{DRIVE.heartbeatBusy=false;}
