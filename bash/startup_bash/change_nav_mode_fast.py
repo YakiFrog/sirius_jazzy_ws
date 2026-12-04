@@ -107,9 +107,11 @@ class ParameterSetter(Node):
     def publish_mode(self, mode):
         selector = String(data=navigation_mode_controller(mode))
         status = String(data=mode)
-        self.controller_selector_pub.publish(selector)
-        self.navigation_mode_pub.publish(status)
-        for _ in range(6):
+        # Publish repeatedly so a BT/navigator that subscribes or reloads just
+        # after the parameter update still receives the selected controller.
+        for _ in range(30):
+            self.controller_selector_pub.publish(selector)
+            self.navigation_mode_pub.publish(status)
             rclpy.spin_once(self, timeout_sec=0.1)
 
     def set_node_parameters(self, node_name, params_dict):
