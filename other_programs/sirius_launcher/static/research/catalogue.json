@@ -54,12 +54,84 @@
     "turn-normal-precision-20261203": "{home}/experiment_records/turn-normal-precision-20261203/web",
     "turn-rotation-shim-20261203": "{home}/experiment_records/turn-rotation-shim-20261203/web",
     "nuc-turn-bag-20261203": "{home}/experiment_records/nuc-turn-bag-20261203/web",
-    "sim-az-accel-20261203": "{home}/experiment_records/sim-az-accel-20261203/web"
+    "sim-az-accel-20261203": "{home}/experiment_records/sim-az-accel-20261203/web",
+    "nuc-autonomous-20261204": "{home}/experiment_records/turn-normal-shim-20261204/real-121412/web"
   },
   "aliases": {
     "/shadow_map/": "shadow-map"
   },
   "entries": [
+    {
+      "id": "nuc-autonomous-20261204",
+      "date": "2026-12-04",
+      "published_at": "2026-12-04T12:55:00+09:00",
+      "category": "motion",
+      "featured": true,
+      "title": "15F-1126-2 自律移動: normal + Shim のUターンと障害物",
+      "summary": "15F-1126-2を約4分36秒自律移動したNUC実機BAG。normal + RotationShim + MPPIでWP4→WP5のUターンを2回記録。trial 2は最大ヨー189.9°、出口後ヨー変化26.6°、同X区間の横ずれ0.161 m。trial 1は近距離障害物を避けて31.4秒かかり、Uターン性能の比較から分けて扱います。",
+      "status": "NUC実機BAG解析・normal + Shim",
+      "bundle": "nuc-autonomous-20261204",
+      "page": "index.html",
+      "image": "route.png",
+      "metrics": [
+        {
+          "label": "記録時間",
+          "value": "275.7秒"
+        },
+        {
+          "label": "メッセージ",
+          "value": "178,672"
+        },
+        {
+          "label": "Uターン",
+          "value": "2回"
+        }
+      ],
+      "findings": [
+        "trial 2は最大ヨー-189.9°、出口後ヨー変化26.6°、同X区間の横ずれ0.161 m。前回normal+Shimより改善。",
+        "trial 1はx≈5.2 mでscan3最小0.5〜0.67 mの障害物を検出し、collision_monitor approachが60.2秒・72.0秒に発生。31.4秒かかった。",
+        "trial 1の後退指令は最小-0.086 m/sで、後退速度上限は使われていない。",
+        "このBAGのvx_minは-0.6で、-0.75は未反映。"
+      ],
+      "limits": [
+        "trial 1は静的地図に無い近距離障害物を含むため、Uターン設定の比較から除外。",
+        "Uターンはtrial 2の1回が主比較で、統計的な確定値ではない。",
+        "後退速度-0.75の効果はまだ実機BAGで確認していない。",
+        "元BAGはNUC ~/rosbag2_data/rosbag_20261204_121412（100MB）。"
+      ],
+      "evidence": [
+        {
+          "label": "ルート全体",
+          "bundle": "nuc-autonomous-20261204",
+          "path": "route.png"
+        },
+        {
+          "label": "Uターン軌跡",
+          "bundle": "nuc-autonomous-20261204",
+          "path": "u-turn-overshoot.png"
+        },
+        {
+          "label": "障害物で減速した区間",
+          "bundle": "nuc-autonomous-20261204",
+          "path": "stall-cause.png"
+        },
+        {
+          "label": "Uターン指標JSON",
+          "bundle": "nuc-autonomous-20261204",
+          "path": "metrics.json"
+        },
+        {
+          "label": "解析レポート",
+          "bundle": "nuc-autonomous-20261204",
+          "path": "REPORT.md"
+        },
+        {
+          "label": "使用した一時設定",
+          "bundle": "nuc-autonomous-20261204",
+          "path": "used-config.yaml"
+        }
+      ]
+    },
     {
       "id": "sim-az-accel-20261203",
       "date": "2026-12-03",
