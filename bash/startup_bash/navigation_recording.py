@@ -15,7 +15,7 @@ TOPICS = '''
 /experiment_metadata /scan3 /scan /odom /odom/filtered /odometry/filtered /imu /magnetometer
 /Odometry /fastlio/diagnostics /diagnostics /rosout /tf /tf_static /robot_description /joint_states
 /cmd_vel /cmd_vel_nav /cmd_vel_nav_safe /collision_monitor_state /controller_selector /sirius/navigation_mode /cmd_vel_teleop /cmd_vel_web /cmd_vel_smoothed /cmd_vel_direct /cmd_vel_idle
-/amcl_pose /initialpose /map /map_updates /plan /optimal_trajectory /wait_path_debug /is_rotating_to_heading /goal_pose
+/amcl_pose /initialpose /map /map_updates /plan /optimal_trajectory /is_rotating_to_heading /goal_pose
 /global_costmap/costmap /global_costmap/costmap_updates /global_costmap/costmap_raw
 /global_costmap/costmap_raw_updates /global_costmap/published_footprint /global_costmap/footprint
 /local_costmap/costmap /local_costmap/costmap_updates /local_costmap/costmap_raw

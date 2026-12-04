@@ -15,7 +15,7 @@ def test_navigation_topics_cover_lio_tf_semantic_and_costmap_updates():
         '/global_costmap/costmap_raw_updates','/local_costmap/costmap_updates',
         '/cmd_vel_web','/cmd_vel_nav','/cmd_vel_nav_safe','/collision_monitor_state',
         '/controller_selector','/sirius/navigation_mode','/roboteq/diagnostics',
-        '/wait_path_debug','/is_rotating_to_heading'}<=set(recording.TOPICS)
+        '/is_rotating_to_heading'}<=set(recording.TOPICS)
     assert not {'/velodyne_points','/velodyne_points_leveled','/cloud_registered'}&set(recording.TOPICS)
     root=Path(__file__).resolve().parents[3]
     qos=yaml.safe_load((root/'params/rosbag_navigation_qos.yaml').read_text())
