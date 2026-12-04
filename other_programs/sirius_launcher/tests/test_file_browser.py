@@ -34,6 +34,24 @@ def test_browse_pgm_and_text_without_modifying_source(browser):
     assert (maps/'map.pgm').read_bytes()==original
     assert client.get('/api/files/text',query_string={'path':str(maps/'map.yaml')}).json['text'].startswith('image:')
     assert client.get('/api/files/text',query_string={'path':str(maps/'binary.mcap')}).status_code==400
+
+
+def test_mcap_replay_ranges_only_exposes_to_configured_viewer(browser):
+    _, files, maps = browser
+    app = Flask('replay')
+    origin = 'https://launcher.example:8443'
+    register_file_browser(app, lambda: True, files, viewer_url=lambda: origin)
+    client = app.test_client()
+    endpoint = '/api/files/replay/binary.mcap'
+    query = {'path': str(maps/'binary.mcap')}
+    response = client.get(endpoint, query_string=query, headers={'Range': 'bytes=2-4', 'Origin': origin})
+    assert response.status_code == 206
+    assert response.data == b'bag'
+    assert response.headers['Content-Range'] == 'bytes 2-4/5'
+    assert response.headers['Access-Control-Allow-Origin'] == origin
+    assert 'Access-Control-Allow-Origin' not in client.head(
+        endpoint, query_string=query, headers={'Origin': 'https://another.example'}).headers
+    assert client.get(endpoint, query_string={'path': str(maps/'map.yaml')}).status_code == 400
     response=client.get('/api/files/download',query_string={'path':str(maps/'binary.mcap')})
     assert 'attachment' in response.headers['Content-Disposition']
 

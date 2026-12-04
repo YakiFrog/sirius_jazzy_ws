@@ -518,7 +518,7 @@ class HostFiles:
             return dict(path=str(target),parent=str(parent))
 
 
-def register_file_browser(app, auth_ok, files=None):
+def register_file_browser(app, auth_ok, files=None, viewer_url=None):
     files = files or HostFiles()
     bp = Blueprint('host_files', __name__)
 
@@ -566,6 +566,25 @@ def register_file_browser(app, auth_ok, files=None):
     @bp.get('/download')
     def download():
         return send_file(files.regular_file(request.args.get('path','')), as_attachment=True, conditional=True)
+
+    @bp.route('/replay/<name>', methods=['GET', 'OPTIONS'])
+    def replay(name):
+        if request.method == 'OPTIONS':
+            response = app.response_class(status=204)
+        else:
+            path = files.regular_file(request.args.get('path', ''))
+            if path.suffix.lower() != '.mcap' or path.name != name:
+                raise ValueError('再生できるのはMCAPファイルです')
+            response = send_file(path, mimetype='application/octet-stream', conditional=True)
+            response.headers['Accept-Ranges'] = 'bytes'
+        response.vary.add('Origin')
+        origin = request.headers.get('Origin')
+        if viewer_url and origin and origin == viewer_url():
+            response.headers['Access-Control-Allow-Origin'] = origin
+            response.headers['Access-Control-Expose-Headers'] = 'Accept-Ranges, Content-Range'
+            response.headers['Access-Control-Allow-Methods'] = 'GET, HEAD'
+            response.headers['Access-Control-Allow-Headers'] = 'Range'
+        return response
 
     @bp.route('/favorites', methods=['GET', 'POST'])
     def favorites():

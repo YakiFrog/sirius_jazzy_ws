@@ -77,6 +77,7 @@
     <div class="files-toolbar-actions">
       <button class="hbtn" id="files-new-folder" type="button">新規フォルダ</button>
       <button class="hbtn" id="files-trash" type="button">ゴミ箱</button>
+      <button class="hbtn" id="files-replay" type="button" hidden>▶ ROSBAG再生</button>
       <button class="hbtn" id="files-refresh" type="button">更新</button>
     </div>
   </div>
@@ -114,6 +115,7 @@
     <section class="panel files-preview" aria-label="ファイルのプレビュー">
       <div class="files-preview-heading">
         <strong id="files-preview-title">プレビュー</strong>
+        <button class="hbtn" id="files-replay-preview" type="button" hidden>▶ ROSBAG再生</button>
         <button class="hbtn" id="files-zoom" type="button" hidden>拡大表示</button>
         <a class="hbtn" id="files-download" hidden>ダウンロード</a>
       </div>
@@ -576,4 +578,4 @@ function colorizeLog(s){const safe=esc(s||'');return safe.replace(/\b(FATAL|CRIT
 
 
 </script>
-<script src="/static/tf.js"></script><script src="/static/navigation_diagnostics.js"></script><script src="/static/visualization.js"></script><script src="/static/teleop.js"></script><script src="/static/preset_editor.js?v=20261126-collapsed"></script><script src="/static/console.js?v=20261128-estop-freshness"></script><script src="/static/nav_mode.js?v=20261129-route-controls-final"></script><script src="/static/face.js?v=20261129-voice-input"></script><script src="/static/ear.js"></script><script src="/static/vendor/xterm/xterm.js"></script><script src="/static/vendor/xterm/addon-fit.js"></script><script src="/static/terminal_panes.js"></script><script src="/static/terminal.js"></script><script src="/static/topics.js"></script><script src="/static/documentation.js"></script><script src="/static/vendor/marked.umd.js"></script><script src="/static/vendor/purify.min.js"></script><script src="/static/documentation_notes.js"></script><script src="/static/file_editor.js"></script><script src="/static/map_editor.js?v=20261129-stop-resume-face-help"></script><script src="/static/files.js?v=20261126-copy"></script><script src="/static/shortcuts.js"></script><script src="/static/lifecycle_model.js?v=20261126-auto-activation"></script><script src="/static/lifecycle.js?v=20261126-auto-activation"></script><script src="/static/app_split_layout.js"></script><script src="/static/app_split.js"></script><script src="/static/header_compact.js?v=20261125-battery-runtime"></script><script src="/static/operations_home.js?v=20261126-lifecycle-warning"></script><script src="/static/operations_refined.js?v=20261126-camera-status"></script></body></html>
+<script src="/static/tf.js"></script><script src="/static/navigation_diagnostics.js"></script><script src="/static/visualization.js"></script><script src="/static/teleop.js"></script><script src="/static/preset_editor.js?v=20261126-collapsed"></script><script src="/static/console.js?v=20261128-estop-freshness"></script><script src="/static/nav_mode.js?v=20261129-route-controls-final"></script><script src="/static/face.js?v=20261129-voice-input"></script><script src="/static/ear.js"></script><script src="/static/vendor/xterm/xterm.js"></script><script src="/static/vendor/xterm/addon-fit.js"></script><script src="/static/terminal_panes.js"></script><script src="/static/terminal.js"></script><script src="/static/topics.js"></script><script src="/static/documentation.js"></script><script src="/static/vendor/marked.umd.js"></script><script src="/static/vendor/purify.min.js"></script><script src="/static/documentation_notes.js"></script><script src="/static/file_editor.js"></script><script src="/static/map_editor.js?v=20261129-stop-resume-face-help"></script><script src="/static/files.js?v=20261204-bag-replay-preview"></script><script src="/static/shortcuts.js"></script><script src="/static/lifecycle_model.js?v=20261126-auto-activation"></script><script src="/static/lifecycle.js?v=20261126-auto-activation"></script><script src="/static/app_split_layout.js"></script><script src="/static/app_split.js"></script><script src="/static/header_compact.js?v=20261125-battery-runtime"></script><script src="/static/operations_home.js?v=20261126-lifecycle-warning"></script><script src="/static/operations_refined.js?v=20261126-camera-status"></script></body></html>

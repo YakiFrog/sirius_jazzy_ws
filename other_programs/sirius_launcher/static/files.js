@@ -35,6 +35,37 @@
  el('files-download').before(mapButton);editButton.type='button';editButton.hidden=true;el('files-download').before(editButton);
  editButton.onclick=async()=>{const originalPath=state.selected;if(!state.textDocument)return;editButton.disabled=true;try{const document=await fileApi(url('text',originalPath));if(state.selected!==originalPath)return;if(!document.editable)throw Error(document.edit_note||'このファイルは編集できません');state.textDocument=document;openHostFileEditor(document,(text,result)=>{if(state.selected!==originalPath)return;state.textDocument={...document,text,revision:result.revision,size:result.size};el('files-preview-content').replaceChildren(node('pre','files-text',text));const entry=state.data?.entries.find(e=>e.path===originalPath);if(entry){entry.size=result.size;entry.modified=Date.now()/1000;rows();}});}catch(error){message(error.message,true);}finally{editButton.disabled=false;}};
  const url=(endpoint,path)=>'/api/files/'+endpoint+'?path='+encodeURIComponent(path);
+ const replayButton=el('files-replay'),replayPreview=el('files-replay-preview');
+ function replayEntries(){
+  const entries=state.data?.entries||[];
+  const recordings=entries.filter(entry=>!entry.directory&&/\.mcap$/i.test(entry.name));
+  const selected=recordings.find(entry=>entry.path===state.selected);
+  if(selected)return [selected];
+  return entries.some(entry=>!entry.directory&&entry.name==='metadata.yaml')
+   ?recordings.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})):[];
+ }
+ replayButton.onclick=replayPreview.onclick=async()=>{
+  const entries=replayEntries();
+  if(!entries.length)return;
+  const playback=window.open('about:blank','_blank');
+  if(!playback){message('再生画面を開けません。ポップアップを許可してください。',true);return;}
+  playback.opener=null;
+  try{
+   const config=await fileApi('/api/visualization/config');
+   const viewer=new URL(config.viewer_url);
+   viewer.searchParams.set('ds','remote-file');
+   viewer.searchParams.delete('ds.url');
+   for(const entry of entries){
+    const recording=new URL(url('replay/'+encodeURIComponent(entry.name),entry.path),location.origin);
+    viewer.searchParams.append('ds.url',recording.href);
+   }
+   viewer.searchParams.set('layoutUrl',new URL('/api/visualization/replay-layout',location.origin).href);
+   playback.location.replace(viewer.href);
+  }catch(error){
+   playback.close();
+   message(error.message||'再生画面を開けません',true);
+  }
+ };
  function message(text,error=false){el('files-status').textContent=text;el('files-status').classList.toggle('files-error',error);}
  function favorites(){const box=el('files-favorites');box.replaceChildren();box.hidden=!state.favorites.length;
   for(const favorite of state.favorites){const item=node('span','files-favorite'),open=node('button','',favorite.label);open.type='button';open.title=favorite.path;open.onclick=()=>navigate(favorite.path);const remove=node('button','files-favorite-remove','×');remove.type='button';remove.title='お気に入りから削除';remove.setAttribute('aria-label',favorite.label+'をお気に入りから削除');remove.onclick=()=>saveFavorite(favorite.path,true);item.append(open,remove);box.append(item);}
@@ -47,7 +78,7 @@
  function crumbs(){const box=el('files-crumbs');box.replaceChildren();let path='';for(const part of state.path.split('/').filter(Boolean)){path+='/'+part;const value=path,button=node('button','',part);button.type='button';button.onclick=()=>navigate(value);if(value===state.path)button.setAttribute('aria-current','location');box.append(button);}el('files-path').value=state.path;}
  function visibleEntries(){const search=el('files-search').value.toLocaleLowerCase();return (state.data?.entries||[]).filter(e=>e.name.toLocaleLowerCase().includes(search));}
  function selection(){const count=state.checked.size;el('files-selected-count').textContent=count+'件選択';el('files-move-selected').disabled=el('files-copy-selected').disabled=!count;el('files-clear-selected').disabled=!count;const visible=visibleEntries(),selected=visible.filter(e=>state.checked.has(e.path)).length;el('files-select-all').checked=visible.length>0&&selected===visible.length;el('files-select-all').indeterminate=selected>0&&selected<visible.length;}
- function rows(){const box=el('files-rows');box.replaceChildren();if(!state.data)return;const search=el('files-search').value;const entries=visibleEntries();if(el('files-sort').value==='modified')entries.sort((a,b)=>Number(b.directory)-Number(a.directory)||b.modified-a.modified||a.name.localeCompare(b.name));
+ function rows(){const box=el('files-rows');box.replaceChildren();const selectedMcap=/\.mcap$/i.test(state.selected||'');replayPreview.hidden=!selectedMcap;replayButton.hidden=selectedMcap||!replayEntries().length;if(!state.data)return;const search=el('files-search').value;const entries=visibleEntries();if(el('files-sort').value==='modified')entries.sort((a,b)=>Number(b.directory)-Number(a.directory)||b.modified-a.modified||a.name.localeCompare(b.name));
   for(const entry of entries){const button=node('button','files-row'+(state.selected===entry.path?' selected':''));button.type='button';button.title=entry.path;button.append(fileIcon(entry.directory),node('span','files-name',entry.name+(entry.symlink?' ↗':'')),node('span','files-size',bytes(entry.size)),node('time','files-time',new Date(entry.modified*1000).toLocaleString('ja-JP',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})));button.onclick=()=>entry.directory?navigate(entry.path):preview(entry);const item=node('div','files-entry'),checkLabel=node('label','files-entry-check'),check=node('input'),more=node('button','files-more','⋯');more.type='button';more.setAttribute('aria-label',entry.name+'の操作');more.title='複製・名前変更・移動・削除';more.onclick=()=>entryActions(entry);check.type='checkbox';check.checked=state.checked.has(entry.path);check.setAttribute('aria-label',entry.name+'を選択');check.onchange=()=>{if(check.checked)state.checked.add(entry.path);else state.checked.delete(entry.path);selection();};checkLabel.append(check);item.append(checkLabel,button,more);box.append(item);}
   if(!entries.length)box.append(node('p','files-empty',search?'一致する項目はありません':'このフォルダは空です'));el('files-count').textContent=entries.length+'件'+(state.data.truncated?'（先頭5,000件）':'');selection();
  }
@@ -57,7 +88,7 @@
  rows();el('files-preview-title').textContent=entry.name;el('files-download').href=url('download',entry.path);el('files-download').hidden=false;const content=el('files-preview-content');content.replaceChildren(node('p','muted','読み込み中…'));const sequence=state.previewSequence;state.previewController=new AbortController();try{
   if(entry.kind==='image'){const response=await fetch(url('preview',entry.path),{signal:state.previewController.signal,cache:'no-store'});if(!response.ok)throw Error((await response.json()).error||'画像を表示できません');const blob=await response.blob();if(sequence!==state.previewSequence)return;state.imageURL=URL.createObjectURL(blob);const image=node('img','files-image');image.src=state.imageURL;image.alt=entry.name+'のプレビュー';const stage=node('div','files-image-stage');stage.append(image);const info=node('p','files-image-info',response.headers.get('X-Image-Width')+' × '+response.headers.get('X-Image-Height')+' px · '+bytes(entry.size));content.replaceChildren(info,stage);el('files-zoom').hidden=false;el('files-zoom').textContent='拡大表示';el('files-zoom').onclick=()=>{stage.classList.toggle('expanded');el('files-zoom').textContent=stage.classList.contains('expanded')?'全体表示':'拡大表示';};
   }else if(entry.kind==='text'){const response=await fetch(url('text',entry.path),{signal:state.previewController.signal,cache:'no-store'});const result=await response.json();if(!response.ok||result.error)throw Error(result.error||'表示できません');if(sequence!==state.previewSequence)return;content.replaceChildren(node('pre','files-text',result.text));state.textDocument={...result,name:entry.name};editButton.hidden=!result.editable;if(result.edit_note)content.prepend(node('p','muted',result.edit_note));if(result.truncated)content.prepend(node('p','muted','先頭512 KBを表示しています。全文はダウンロードできます。'));
-  }else{content.replaceChildren(node('p','files-empty',bytes(entry.size)+' · この形式はダウンロードして確認できます。'));}
+  }else{content.replaceChildren(node('p','files-empty',/\.mcap$/i.test(entry.name)?bytes(entry.size)+' · 再生するとLichtblickが別タブで開きます。':bytes(entry.size)+' · この形式はダウンロードして確認できます。'));}
  }catch(error){if(error.name!=='AbortError'&&sequence===state.previewSequence)content.replaceChildren(node('p','files-error',error.message));}}
  el('files-path-form').onsubmit=e=>{e.preventDefault();navigate(el('files-path').value);};el('files-refresh').onclick=()=>navigate(state.path);el('files-up').onclick=()=>state.data?.parent&&navigate(state.data.parent);el('files-star').onclick=()=>saveFavorite(state.path,state.favorites.some(f=>f.path===state.path));el('files-search').oninput=rows;el('files-sort').onchange=rows;el('files-hidden').onchange=()=>navigate(state.path);
 

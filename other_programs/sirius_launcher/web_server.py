@@ -956,7 +956,14 @@ def auth_ok():
 
 
 register_documentation_notes(app, auth_ok)
-register_file_browser(app, auth_ok)
+
+
+def visualization_viewer_origin():
+    viewer = urlsplit(visualization_defaults()["viewer_url"])
+    return f"{viewer.scheme}://{viewer.netloc}"
+
+
+register_file_browser(app, auth_ok, viewer_url=visualization_viewer_origin)
 register_map_editor(app, auth_ok)
 register_face(app, auth_ok)
 register_lifecycle(app,auth_ok,lambda:DEFAULT_DOMAIN,lambda:TF_MONITOR.snapshot(DEFAULT_DOMAIN))
@@ -1116,6 +1123,11 @@ def api_visualization_layouts():
     with LAYOUTS_LOCK:
         layouts = [_builtin_layout_entry()] + _saved_layout_entries()
     return jsonify({"layouts": layouts, "default": "default"})
+
+
+@app.route("/api/visualization/replay-layout")
+def api_visualization_replay_layout():
+    return _layout_response(Path(__file__).with_name("sirius_rosbag_replay_layout.json").read_text(encoding="utf-8"))
 
 
 @app.route("/api/visualization/layouts/<layout_id>")
