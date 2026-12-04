@@ -103,6 +103,18 @@ ParameterHandler::ParameterHandler(
     rclcpp::ParameterValue(true));
   declare_parameter_if_not_declared(
       node, plugin_name_ + ".stateful", rclcpp::ParameterValue(true));
+  declare_parameter_if_not_declared(
+    node, plugin_name_ + ".sirius_low_speed_rotate_enable",
+    rclcpp::ParameterValue(false));
+  declare_parameter_if_not_declared(
+    node, plugin_name_ + ".sirius_low_speed_rotate_linear_threshold",
+    rclcpp::ParameterValue(0.15));
+  declare_parameter_if_not_declared(
+    node, plugin_name_ + ".sirius_low_speed_rotate_heading_deadband",
+    rclcpp::ParameterValue(0.12));
+  declare_parameter_if_not_declared(
+    node, plugin_name_ + ".sirius_low_speed_rotate_lookahead",
+    rclcpp::ParameterValue(0.35));
 
   node->get_parameter(plugin_name_ + ".desired_linear_vel", params_.desired_linear_vel);
   params_.base_desired_linear_vel = params_.desired_linear_vel;
@@ -184,6 +196,18 @@ ParameterHandler::ParameterHandler(
     plugin_name_ + ".use_collision_detection",
     params_.use_collision_detection);
   node->get_parameter(plugin_name_ + ".stateful", params_.stateful);
+  node->get_parameter(
+    plugin_name_ + ".sirius_low_speed_rotate_enable",
+    params_.sirius_low_speed_rotate_enable);
+  node->get_parameter(
+    plugin_name_ + ".sirius_low_speed_rotate_linear_threshold",
+    params_.sirius_low_speed_rotate_linear_threshold);
+  node->get_parameter(
+    plugin_name_ + ".sirius_low_speed_rotate_heading_deadband",
+    params_.sirius_low_speed_rotate_heading_deadband);
+  node->get_parameter(
+    plugin_name_ + ".sirius_low_speed_rotate_lookahead",
+    params_.sirius_low_speed_rotate_lookahead);
 
   if (params_.inflation_cost_scaling_factor <= 0.0) {
     RCLCPP_WARN(
@@ -264,6 +288,12 @@ ParameterHandler::dynamicParametersCallback(
         params_.transform_tolerance = parameter.as_double();
       } else if (name == plugin_name_ + ".max_robot_pose_search_dist") {
         params_.max_robot_pose_search_dist = parameter.as_double();
+      } else if (name == plugin_name_ + ".sirius_low_speed_rotate_linear_threshold") {
+        params_.sirius_low_speed_rotate_linear_threshold = parameter.as_double();
+      } else if (name == plugin_name_ + ".sirius_low_speed_rotate_heading_deadband") {
+        params_.sirius_low_speed_rotate_heading_deadband = parameter.as_double();
+      } else if (name == plugin_name_ + ".sirius_low_speed_rotate_lookahead") {
+        params_.sirius_low_speed_rotate_lookahead = parameter.as_double();
       }
     } else if (type == ParameterType::PARAMETER_BOOL) {
       if (name == plugin_name_ + ".use_velocity_scaled_lookahead_dist") {
@@ -278,6 +308,8 @@ ParameterHandler::dynamicParametersCallback(
         params_.use_collision_detection = parameter.as_bool();
       } else if (name == plugin_name_ + ".stateful") {
         params_.stateful = parameter.as_bool();
+      } else if (name == plugin_name_ + ".sirius_low_speed_rotate_enable") {
+        params_.sirius_low_speed_rotate_enable = parameter.as_bool();
       } else if (name == plugin_name_ + ".use_rotate_to_heading") {
         params_.use_rotate_to_heading = parameter.as_bool();
       } else if (name == plugin_name_ + ".use_cancel_deceleration") {

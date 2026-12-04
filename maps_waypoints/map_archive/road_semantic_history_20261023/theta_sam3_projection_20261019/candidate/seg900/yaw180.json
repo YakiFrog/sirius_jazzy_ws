@@ -1,0 +1,42 @@
+{
+  "network_frame_version": 2437,
+  "wall_seconds": 0.3203695529955439,
+  "duplicated_sbs_transport": false,
+  "input_shape": [
+    480,
+    640,
+    3
+  ],
+  "uploaded_jpeg_sha256": "9370872220ae7d1574665d3cfb882ac3403e2e3466b927d03371925cd2772824",
+  "class_scores": {
+    "grass": [
+      0.53515625,
+      0.533203125,
+      0.50634765625,
+      0.5546875
+    ],
+    "yellow tactile paving": [
+      0.748046875,
+      0.6552734375,
+      0.5126953125,
+      0.716796875
+    ],
+    "roadway": [],
+    "sidewalk": [
+      0.76416015625
+    ]
+  },
+  "settings": {
+    "prompt": "grass, yellow tactile paving, roadway, sidewalk",
+    "confidence_threshold": 0.5,
+    "class_thresholds": {
+      "grass": 0.5,
+      "yellow tactile paving": 0.5,
+      "roadway": 0.5,
+      "sidewalk": 0.5
+    },
+    "resolution": 1008,
+    "color_mode": "semantic"
+  },
+  "class_assignment": "Only nonzero-score unknown-ID winners are yellow tactile paving -> 4; registry unchanged"
+}

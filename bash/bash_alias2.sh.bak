@@ -1,66 +1,32 @@
-# PRESET: フルセンサ &  sf_real
-# PRESET_ITEMS: roboteq,velodyne,hokuyo,imu,sf_real,odom_path_real,foxglove,tf_real
-# PRESET_UI: {"category": "共通", "visible": true, "note": ""}
-
-# PRESET: 現実自律移動セット
-# PRESET_ITEMS: twist_mux,llm_goal,pos,nav2_real,mv_goal,record_rosbag,sirius_ble_gateway,sam3_map_load
-# PRESET_UI: {"category": "自律移動", "visible": true, "note": ""}
-
-# PRESET: ZED, THETA起動_real
-# PRESET_ITEMS: theta_capture,zed_offline_recorder
-# PRESET_UI: {"category": "センサー", "visible": true, "note": ""}
-
-# PRESET: こまったときのROSBAG録画
-# PRESET_ITEMS: record_mapping
-# PRESET_UI: {"category": "共通", "visible": true, "note": "とりあえずこれで記録しておけば後処理できる"}
+# PRESET: フルセンサーセット
+# PRESET_ITEMS: roboteq,velodyne,hokuyo,imu,sf_real,odom_path_real
 
 # PRESET: シミュレータセット
 # PRESET_ITEMS: rte,rviz2sim,sf_sim,odom_path
-# PRESET_UI: {"category": "シミュレーション", "visible": true, "note": ""}
-
-# PRESET: フルセンサ & FastLIO-自己位置推定
-# PRESET_ITEMS: roboteq,velodyne,imu,odom_path_real,foxglove,hokuyo,lio3d_lite,rviz2real
-# PRESET_UI: {"category": "共通", "visible": true, "note": ""}
 
 # PRESET: 実機オフライン録画準備 (録画は別ボタン)
 # PRESET_ITEMS: roboteq,velodyne,imu,rviz2real,sf_real,slamtoolbox_real,zed_offline_recorder
-# PRESET_UI: {"category": "地図生成", "visible": true, "note": ""}
+
+# PRESET: ZED, THETA起動_real
+# PRESET_ITEMS: theta_capture,zed_offline_recorder
+
+# PRESET: 現実自律移動セット
+# PRESET_ITEMS: rviz2real,twist_mux,llm_goal,sirius_ble_gateway_ui,pos,nav2_real,foxglove
 
 # PRESET: THETA色付き3D地図（実機）
 # PRESET_ITEMS: rviz2real,theta_capture,theta_colorize
-# PRESET_UI: {"category": "地図生成", "visible": true, "note": ""}
 
 # PRESET: 3D地図生成セット
-# PRESET_ITEMS: roboteq,velodyne,imu,tf_real,lio3d_lite,rtab3d,theta_capture
-# PRESET_UI: {"category": "地図生成", "visible": true, "note": ""}
+# PRESET_ITEMS: roboteq,velodyne,imu,tf_real,lio3d,rtab3d
 
 # PRESET: 3D自律移動セット
 # PRESET_ITEMS: roboteq,velodyne,imu,tf_real,lio3d,twist_mux,nav2_3d
-# PRESET_UI: {"category": "自律移動", "visible": true, "note": ""}
-
-# PRESET: 3D地図で自己位置推定（実機・録画は別）
-# PRESET_ITEMS: roboteq,velodyne,imu,tf_real,lio3d_loc,loc3d,foxglove
-# PRESET_UI: {"category": "自己位置推定", "visible": true, "note": ""}
 
 # PRESET: 3D地図生成セット(Webシミュ)
 # PRESET_ITEMS: rosbridge,tf_sim,lio3d_sim
-# PRESET_UI: {"category": "シミュレーション", "visible": true, "note": ""}
 
 # PRESET: 3D自律移動セット(Webシミュ)
 # PRESET_ITEMS: rosbridge,tf_sim,lio3d_sim,twist_mux,nav2_3d_sim
-# PRESET_UI: {"category": "シミュレーション", "visible": true, "note": ""}
-
-# PRESET: PCデバッグ
-# PRESET_ITEMS: foxglove
-# PRESET_UI: {"category": "その他", "visible": true, "note": ""}
-
-# PRESET: 2D地図生成セット
-# PRESET_ITEMS: slamtoolbox_real,get_pos_dis,get_pos_ent,map_save
-# PRESET_UI: {"category": "地図生成", "visible": true, "note": "SLAMTOOLBOXで地図生成。同時にウェイポイント保存。"}
-
-# PRESET: 路面地図生成セット（THETA）
-# PRESET_ITEMS: run_offline_theta_mapping,sam3_docker_gpu
-# PRESET_UI: {"category": "地図生成", "visible": true, "note": "SAM3用Dockerも起動"}
 
 # TAB: センサー・ハードウェア
 # GROUP: センサー・ハードウェア
@@ -72,7 +38,7 @@ alias roboteq='bash ~/sirius_jazzy_ws/bash/startup_bash/start_roboteq.sh false'
 alias roboteq_no_sf='bash ~/sirius_jazzy_ws/bash/startup_bash/start_roboteq.sh true'
 
 # Velodyne起動
-alias velodyne='src && ros2 launch sirius_navigation velodyne_real.launch.py'
+alias velodyne='src && ros2 launch velodyne velodyne-all-nodes-VLP16-composed-launch.py'
 
 # Sirius Controller起動
 alias scn='src && ros2 run sirius_keyop sirius_controller_node'
@@ -121,9 +87,6 @@ alias rviz2theta='src && rviz2 -d "$HOME/sirius_jazzy_ws/install/sirius_navigati
 # Foxglove Bridge 起動
 # ポートは8766固定（8765はDartsRobot monitor_dashboardが使用中のため）。接続URLを表示する
 alias foxglove='bash ~/sirius_jazzy_ws/bash/startup_bash/start_foxglove.sh'
-
-# Lichtblick軽量表示用（補正後点群を5Hz・点数約1/2で配信。全16リング・元時刻を維持、記録やLIO入力には不使用）
-alias points_preview='bash ~/sirius_jazzy_ws/bash/startup_bash/start_pointcloud_preview.sh'
 
 # Unity上のZEDカメラのトピックをROS2に流す
 alias sam3_bridge='src && ros2 launch sirius_navigation sam3_bridge.launch.py use_sim_time:=true'
@@ -176,7 +139,7 @@ alias nav2='bash ~/sirius_jazzy_ws/bash/startup_bash/nav2_bringup_sim.sh'
 alias nav_bt_reload='bash ~/sirius_jazzy_ws/bash/startup_bash/reload_bt_navigator.sh'
 
 # Nav2起動（MAPなし）
-alias nav2slam='src && ros2 launch sirius_navigation nav2_mux.launch.py \
+alias nav2slam='src && ros2 launch nav2_bringup bringup_launch.py \
 params_file:=${HOME}/sirius_jazzy_ws/params/nav2_params_sim_slam.yaml \
 slam:=True \
 use_composition:=False \
@@ -192,7 +155,7 @@ alias sf_sim='src && ros2 launch sirius_navigation sensor_fusion.launch.py use_s
 alias sf='sf_sim'
 
 # 優先順位制御（twist_mux）起動
-alias twist_mux='bash ~/sirius_jazzy_ws/bash/startup_bash/start_twist_mux.sh'
+alias twist_mux='src && ros2 launch sirius_navigation twist_mux.launch.py'
 
 # 手動操作 V2（優先順位対応版）
 alias keyop2='src && ros2 run sirius_keyop sirius_keyop_v2'
@@ -206,8 +169,6 @@ alias status_monitor_win='src && xterm -hold -T "Sirius Status Monitor" -geometr
 
 # BLE管理ノード起動（リモコン移動には LLM Dynamic Goal の起動が必要）
 alias sirius_ble_gateway='bash ~/sirius_jazzy_ws/bash/startup_bash/sirius_ble_gateway.sh'
-# 実機Anker C300の残量監視（BLE Gatewayのバッテリー機能のみ）
-alias sirius_ble_battery='bash ~/sirius_jazzy_ws/bash/startup_bash/sirius_ble_gateway.sh 3 --battery-only'
 # リモコン接続画面（移動操作には先に LLM Dynamic Goal / llm_goal の起動が必要）
 alias sirius_ble_gateway_ui='bash ~/sirius_jazzy_ws/bash/startup_bash/sirius_ble_gateway_ui.sh'
 
@@ -247,7 +208,7 @@ alias pos='src2 && ros2 run position position_node'
 alias nav2_real='bash ~/sirius_jazzy_ws/bash/startup_bash/nav2_bringup_real.sh'
 
 # Nav2起動(MAPなし、実時間)
-alias nav2slam_real='src && ros2 launch sirius_navigation nav2_mux.launch.py \
+alias nav2slam_real='src && ros2 launch nav2_bringup bringup_launch.py \
 params_file:=${HOME}/sirius_jazzy_ws/params/nav2_params.yaml \
 slam:=True \
 use_composition:=False \
@@ -304,7 +265,7 @@ alias nav_strict_slow='bash ~/sirius_jazzy_ws/bash/startup_bash/change_nav_mode.
 alias nav_strict='bash ~/sirius_jazzy_ws/bash/startup_bash/change_nav_mode.sh strict_safe'
 alias nav_mode='bash ~/sirius_jazzy_ws/bash/startup_bash/change_nav_mode.sh'
 
-# 自律移動記録：FAST-LIO結果・TF・SAM3地図/コストマップ。生3D点群/カメラは record_mapping。
+# ROS2 bag記録起動
 alias record_rosbag='bash ~/sirius_jazzy_ws/bash/startup_bash/record_rosbag.sh'
 
 # 好きなタイミングで実験メモを送信するエイリアス
@@ -427,12 +388,6 @@ alias tf_sim='src && ros2 launch sirius_description display.launch.py use_sim_ti
 # 3D LiDAR-IMUオドメトリ (FAST-LIO2) 起動
 alias lio3d='bash ~/sirius_jazzy_ws/bash/startup_bash/start_3d_lio.sh'
 
-# 自己位置推定用FAST-LIO2（蓄積地図・軌跡の全量配信を無効化）
-alias lio3d_loc='bash ~/sirius_jazzy_ws/bash/startup_bash/start_3d_lio.sh real localization'
-
-# オフラインSLAM用の軽量FAST-LIO2（/OdometryとTFのみ。地図・軌跡・点群は配信しない）
-alias lio3d_lite='bash ~/sirius_jazzy_ws/bash/startup_bash/start_3d_lio.sh real odometry'
-
 # 3D LiDAR-IMUオドメトリ (FAST-LIO2) 起動 (Webシミュ用。use_sim_time=true)
 alias lio3d_sim='bash ~/sirius_jazzy_ws/bash/startup_bash/start_3d_lio.sh sim'
 
@@ -453,12 +408,7 @@ alias colored3d_sim='bash ~/sirius_jazzy_ws/bash/startup_bash/start_3d_colored_m
 # 録画前に必須トピック・TF・レートが揃っているか検査（緑=OK）
 alias check_3dmap_ready='bash ~/sirius_jazzy_ws/bash/startup_bash/check_theta_3dmap_ready.sh'
 
-# THETA+ZED路面・3D・slam_toolbox用統合録画（カメラ任意）。容量/10分: THETAあり・ZEDなし約3.6GB［30秒実測換算］、両方約5〜8GB［ZED8fps・JPEG0.3〜0.8MB/枚の仮定、未実測］。条件で変動。
-alias record_mapping='bash ~/sirius_jazzy_ws/bash/startup_bash/record_rosbag_3dmap.sh real --profile all_mapping'
-# THETA+ZED路面・3D・slam_toolbox用の統合録画（シミュレーション）
-alias record_mapping_sim='bash ~/sirius_jazzy_ws/bash/startup_bash/record_rosbag_3dmap.sh sim --profile all_mapping'
-
-# 3D後処理用bag録画（実機。生点群・IMU・車輪＋THETA画像を記録、派生点群は省略。容量目安：約3.6 GB/10分［従来比約67%減、実測30秒から換算・配信条件で変動］）
+# 3D後処理用bag録画（生点群+RGB+IMU+車輪。実機、THETA画像は任意）
 alias record_3dmap='bash ~/sirius_jazzy_ws/bash/startup_bash/record_rosbag_3dmap.sh real'
 # 3D後処理用bag録画（Webシミュ。RGB点群・IMU・/odom・/clockを必須確認）
 alias record_3dmap_sim='bash ~/sirius_jazzy_ws/bash/startup_bash/record_rosbag_3dmap.sh sim'
@@ -493,9 +443,6 @@ alias run_theta_offline_slam='python3 ~/sirius_jazzy_ws/other_programs/theta_3d_
 alias run_theta_slam_mapping='bash ~/sirius_jazzy_ws/bash/startup_bash/run_theta_slam_mapping.sh'
 
 # SUBGROUP: 3D自己位置推定
-
-# 自己位置推定の検証用記録（センサー・推定姿勢・成否・TF・参照地図・実行時設定）。停止はCtrl+C。
-alias record_loc3d='bash ~/sirius_jazzy_ws/bash/startup_bash/record_rosbag_3dmap.sh --profile localization real'
 
 # 3D地図への局所自己位置推定 (small_gicp, map->odom)。初期姿勢はRVizの2D Pose Estimateで指定
 alias loc3d='bash ~/sirius_jazzy_ws/bash/startup_bash/start_3d_localization.sh'

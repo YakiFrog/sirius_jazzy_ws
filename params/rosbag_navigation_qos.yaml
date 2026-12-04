@@ -4,6 +4,11 @@
   durability: transient_local
   history: keep_last
   depth: 100
+/controller_selector:
+  reliability: reliable
+  durability: transient_local
+  history: keep_last
+  depth: 1
 /robot_description:
   reliability: reliable
   durability: transient_local

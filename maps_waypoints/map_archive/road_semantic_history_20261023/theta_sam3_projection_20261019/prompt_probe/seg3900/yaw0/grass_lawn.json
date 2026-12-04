@@ -1,0 +1,26 @@
+{
+  "network_frame_version": 2398,
+  "wall_seconds": 0.19758182700024918,
+  "duplicated_sbs_transport": false,
+  "input_shape": [
+    480,
+    640,
+    3
+  ],
+  "uploaded_jpeg_sha256": "c6bae2c2cae4bef2354369d005755b649972a9c7c0403c0f19836ababba72bdf",
+  "class_scores": {
+    "lawn": []
+  },
+  "settings": {
+    "prompt": "lawn",
+    "confidence_threshold": 0.5,
+    "class_thresholds": {
+      "lawn": 0.5
+    },
+    "resolution": 1008,
+    "color_mode": "semantic"
+  },
+  "prompt": "lawn",
+  "assigned_class_id": 3,
+  "assignment": "client-side from a sole prompt score map"
+}

@@ -1,0 +1,42 @@
+{
+  "complete": true,
+  "centers": [
+    300,
+    900,
+    1500,
+    2100,
+    2700,
+    3300,
+    3900,
+    4500,
+    5100,
+    5650
+  ],
+  "probes": [
+    [
+      "tactile_plain",
+      "tactile paving",
+      4
+    ],
+    [
+      "tactile_line",
+      "line-type tactile paving",
+      4
+    ],
+    [
+      "tactile_yellow",
+      "yellow tactile paving",
+      4
+    ],
+    [
+      "grass_plain",
+      "grass",
+      3
+    ],
+    [
+      "grass_lawn",
+      "lawn",
+      3
+    ]
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "network_frame_version": 1935,
+  "wall_seconds": 0.44021364199579693,
+  "duplicated_sbs_transport": true,
+  "input_shape": [
+    1024,
+    2048,
+    3
+  ],
+  "uploaded_jpeg_sha256": "4b8056c626b84eeca0c9a22ef8e1250b6f25866b05389392c3ff96daebdbcb3c",
+  "class_scores": {
+    "grass": [
+      0.59716796875,
+      0.748046875
+    ],
+    "tactile paving": [],
+    "line-type tactile paving": [],
+    "line type tactile paving": [],
+    "roadway": [
+      0.67431640625
+    ],
+    "sidewalk": [
+      0.5498046875,
+      0.619140625,
+      0.52197265625
+    ]
+  },
+  "settings": {
+    "prompt": "grass, tactile paving, line-type tactile paving, line type tactile paving, roadway, sidewalk",
+    "confidence_threshold": 1.0,
+    "class_thresholds": {
+      "grass": 0.5,
+      "tactile paving": 0.5,
+      "line-type tactile paving": 0.5,
+      "line type tactile paving": 0.5,
+      "roadway": 0.5,
+      "sidewalk": 0.5
+    },
+    "resolution": 1008,
+    "color_mode": "semantic"
+  }
+}

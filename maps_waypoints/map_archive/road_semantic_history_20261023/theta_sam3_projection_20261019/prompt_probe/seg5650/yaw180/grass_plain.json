@@ -1,0 +1,26 @@
+{
+  "network_frame_version": 2432,
+  "wall_seconds": 0.2215381890127901,
+  "duplicated_sbs_transport": false,
+  "input_shape": [
+    480,
+    640,
+    3
+  ],
+  "uploaded_jpeg_sha256": "77533ef20470815f0ba6a512e6af2547e43592f0af96056c2cc5e2d16c9d5865",
+  "class_scores": {
+    "grass": []
+  },
+  "settings": {
+    "prompt": "grass",
+    "confidence_threshold": 0.5,
+    "class_thresholds": {
+      "grass": 0.5
+    },
+    "resolution": 1008,
+    "color_mode": "semantic"
+  },
+  "prompt": "grass",
+  "assigned_class_id": 3,
+  "assignment": "client-side from a sole prompt score map"
+}

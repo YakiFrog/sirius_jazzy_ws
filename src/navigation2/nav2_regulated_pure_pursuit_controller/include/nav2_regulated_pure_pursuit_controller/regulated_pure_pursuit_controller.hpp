@@ -164,6 +164,21 @@ protected:
     const double & angle_to_path, const geometry_msgs::msg::Twist & curr_speed);
 
   /**
+   * @brief Sirius: heading error to the path tangent near the robot.
+   *
+   * The normal RPP rotation decision uses the far lookahead carrot. On sharp
+   * reversals that angle can be small even when the path tangent is opposite,
+   * so the robot creeps while turning. This helper uses a short path segment
+   * around the robot to decide whether an in-place correction is needed.
+   *
+   * @param transformed_plan path in robot base frame
+   * @param lookahead distance from the robot used to sample the path tangent
+   * @return path heading relative to the robot (rad)
+   */
+  double getPathHeadingError(
+    const nav_msgs::msg::Path & transformed_plan, const double lookahead);
+
+  /**
    * @brief apply regulation constraints to the system
    * @param linear_vel robot command linear velocity input
    * @param lookahead_dist optimal lookahead distance

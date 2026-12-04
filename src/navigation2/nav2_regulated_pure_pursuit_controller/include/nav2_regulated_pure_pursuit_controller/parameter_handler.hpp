@@ -62,6 +62,13 @@ struct Parameters
   bool use_collision_detection;
   double transform_tolerance;
   bool stateful;
+
+  // Sirius: low-speed in-place heading correction. RPP normally uses
+  // omega = v * curvature, which loses heading authority when v is near zero.
+  bool sirius_low_speed_rotate_enable;
+  double sirius_low_speed_rotate_linear_threshold;
+  double sirius_low_speed_rotate_heading_deadband;
+  double sirius_low_speed_rotate_lookahead;
 };
 
 /**

@@ -1,0 +1,68 @@
+{
+  "network_frame_version": 1961,
+  "wall_seconds": 0.3802252839959692,
+  "duplicated_sbs_transport": false,
+  "input_shape": [
+    480,
+    640,
+    3
+  ],
+  "uploaded_jpeg_sha256": "72b4b3d608a42a88368c67bd38f49650dbb61e5ab74bdd8fe224b7608688915f",
+  "class_scores": {
+    "grass": [],
+    "tactile paving": [
+      0.849609375,
+      0.705078125,
+      0.71826171875,
+      0.728515625,
+      0.84423828125,
+      0.84423828125,
+      0.765625,
+      0.8408203125,
+      0.8017578125
+    ],
+    "line-type tactile paving": [
+      0.8525390625,
+      0.853515625,
+      0.7041015625,
+      0.7060546875,
+      0.72216796875,
+      0.85107421875,
+      0.841796875,
+      0.7392578125,
+      0.783203125
+    ],
+    "line type tactile paving": [
+      0.75927734375,
+      0.615234375,
+      0.74267578125,
+      0.611328125,
+      0.634765625,
+      0.57275390625,
+      0.75390625,
+      0.7138671875,
+      0.63427734375,
+      0.67431640625
+    ],
+    "roadway": [
+      0.7939453125
+    ],
+    "sidewalk": [
+      0.7412109375
+    ]
+  },
+  "settings": {
+    "prompt": "grass, tactile paving, line-type tactile paving, line type tactile paving, roadway, sidewalk",
+    "confidence_threshold": 1.0,
+    "class_thresholds": {
+      "grass": 0.5,
+      "tactile paving": 0.5,
+      "line-type tactile paving": 0.5,
+      "line type tactile paving": 0.5,
+      "roadway": 0.5,
+      "sidewalk": 0.5
+    },
+    "resolution": 1008,
+    "color_mode": "semantic"
+  }
+}

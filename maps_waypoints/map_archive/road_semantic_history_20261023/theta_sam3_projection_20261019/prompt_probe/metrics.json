@@ -1,0 +1,1273 @@
+{
+  "300": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "900": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.68701171875,
+            0.7236328125,
+            0.638671875
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 14428,
+          "0.5": 16063
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": [
+            0.515625,
+            0.5009765625,
+            0.51123046875
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 1630
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "1500": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": [
+            0.70849609375
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 1470,
+          "0.5": 1470
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "2100": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": [
+            0.607421875
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 1734
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "2700": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": [
+            0.6220703125
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 15491
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "3300": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": [
+            0.57275390625
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 7387
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.7939453125,
+            0.84814453125,
+            0.83935546875,
+            0.7177734375,
+            0.84033203125,
+            0.6142578125,
+            0.775390625
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 5338,
+          "0.65": 7354,
+          "0.5": 7355
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": [
+            0.771484375
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 883,
+          "0.5": 883
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": [
+            0.66259765625,
+            0.6435546875,
+            0.65087890625,
+            0.6630859375,
+            0.6796875,
+            0.62353515625,
+            0.642578125,
+            0.64599609375,
+            0.67919921875,
+            0.66357421875,
+            0.68603515625,
+            0.662109375
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 9934,
+          "0.5": 14080
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": [
+            0.8408203125,
+            0.81640625,
+            0.82568359375,
+            0.7890625,
+            0.845703125,
+            0.8681640625,
+            0.81103515625,
+            0.814453125,
+            0.8662109375,
+            0.8447265625,
+            0.87890625,
+            0.8583984375
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 13464,
+          "0.65": 14091,
+          "0.5": 14091
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.90771484375,
+            0.88720703125,
+            0.8896484375,
+            0.91552734375,
+            0.923828125,
+            0.84375,
+            0.8701171875,
+            0.875,
+            0.9248046875,
+            0.90380859375,
+            0.93115234375,
+            0.912109375
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 14088,
+          "0.65": 14088,
+          "0.5": 14088
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "3900": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.6611328125,
+            0.5537109375,
+            0.67041015625,
+            0.69384765625,
+            0.599609375,
+            0.79638671875,
+            0.68505859375
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 7602,
+          "0.5": 7602
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.51806640625,
+            0.64599609375,
+            0.623046875,
+            0.55615234375,
+            0.5576171875,
+            0.76904296875,
+            0.671875
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 6376,
+          "0.5": 6930
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "4500": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.65234375,
+            0.60107421875,
+            0.63330078125,
+            0.625,
+            0.5576171875,
+            0.63232421875,
+            0.6298828125,
+            0.68212890625,
+            0.53271484375,
+            0.52734375,
+            0.52294921875,
+            0.62646484375,
+            0.56005859375,
+            0.537109375,
+            0.56787109375,
+            0.5078125,
+            0.68896484375,
+            0.61376953125,
+            0.51953125,
+            0.61376953125,
+            0.52685546875,
+            0.66796875,
+            0.5341796875,
+            0.63037109375,
+            0.6875
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 10233,
+          "0.5": 30559
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": [
+            0.52294921875
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 973
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": [
+            0.8525390625
+          ]
+        },
+        "pixels_at_threshold": {
+          "0.8": 8138,
+          "0.65": 8138,
+          "0.5": 8138
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "5100": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  },
+  "5650": {
+    "0": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    },
+    "180": {
+      "tactile_plain": {
+        "class_id": 4,
+        "mask_scores": {
+          "tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_line": {
+        "class_id": 4,
+        "mask_scores": {
+          "line-type tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "tactile_yellow": {
+        "class_id": 4,
+        "mask_scores": {
+          "yellow tactile paving": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_plain": {
+        "class_id": 3,
+        "mask_scores": {
+          "grass": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      },
+      "grass_lawn": {
+        "class_id": 3,
+        "mask_scores": {
+          "lawn": []
+        },
+        "pixels_at_threshold": {
+          "0.8": 0,
+          "0.65": 0,
+          "0.5": 0
+        }
+      }
+    }
+  }
+}

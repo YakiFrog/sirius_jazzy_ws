@@ -14,13 +14,14 @@ def test_navigation_topics_cover_lio_tf_semantic_and_costmap_updates():
         '/sam3/static_colored_map_grid','/sam3/static_semantic_cost_grid',
         '/global_costmap/costmap_raw_updates','/local_costmap/costmap_updates',
         '/cmd_vel_web','/cmd_vel_nav','/cmd_vel_nav_safe','/collision_monitor_state',
-        '/sirius/navigation_mode','/roboteq/diagnostics'}<=set(recording.TOPICS)
+        '/controller_selector','/sirius/navigation_mode','/roboteq/diagnostics'}<=set(recording.TOPICS)
     assert not {'/velodyne_points','/velodyne_points_leveled','/cloud_registered'}&set(recording.TOPICS)
     root=Path(__file__).resolve().parents[3]
     qos=yaml.safe_load((root/'params/rosbag_navigation_qos.yaml').read_text())
     for topic in ['/tf_static','/map','/sam3/static_colored_map_grid','/sam3/static_semantic_cost_grid',
                   '/global_costmap/costmap','/local_costmap/costmap_raw']:
         assert qos[topic]['durability']=='transient_local'
+    assert qos['/controller_selector']['durability']=='transient_local'
 
 
 def test_map_assets_are_preserved_and_recorded_with_runtime_parameters(tmp_path,monkeypatch):

@@ -188,6 +188,46 @@ double calculateCurvature(geometry_msgs::msg::Point lookahead_point)
   }
 }
 
+double RegulatedPurePursuitController::getPathHeadingError(
+  const nav_msgs::msg::Path & transformed_plan, const double lookahead)
+{
+  if (transformed_plan.poses.size() < 2) {
+    return 0.0;
+  }
+
+  const double sample_dist = std::max(0.05, lookahead);
+  const auto & first = transformed_plan.poses.front().pose.position;
+  double prev_x = first.x;
+  double prev_y = first.y;
+
+  for (size_t i = 1; i < transformed_plan.poses.size(); ++i) {
+    const auto & p = transformed_plan.poses[i].pose.position;
+    const double d = std::hypot(p.x, p.y);
+    if (d >= sample_dist && d > 1e-3) {
+      const double dx = p.x - prev_x;
+      const double dy = p.y - prev_y;
+      if (std::hypot(dx, dy) > 1e-6) {
+        return std::atan2(dy, dx);
+      }
+    }
+    prev_x = p.x;
+    prev_y = p.y;
+  }
+
+  // The remaining path is shorter than the requested sample distance.
+  // Use the last non-degenerate segment so a short final approach still rotates.
+  for (size_t i = transformed_plan.poses.size() - 1; i > 0; --i) {
+    const auto & a = transformed_plan.poses[i - 1].pose.position;
+    const auto & b = transformed_plan.poses[i].pose.position;
+    const double dx = b.x - a.x;
+    const double dy = b.y - a.y;
+    if (std::hypot(dx, dy) > 1e-6) {
+      return std::atan2(dy, dx);
+    }
+  }
+  return 0.0;
+}
+
 geometry_msgs::msg::TwistStamped RegulatedPurePursuitController::computeVelocityCommands(
   const geometry_msgs::msg::PoseStamped & pose,
   const geometry_msgs::msg::Twist & speed,
@@ -257,6 +297,20 @@ geometry_msgs::msg::TwistStamped RegulatedPurePursuitController::computeVelocity
 
   linear_vel = params_->desired_linear_vel;
 
+  // Sirius: when the robot is nearly stopped, the normal omega = v * curvature
+  // path-following law has almost no heading authority. Decide from the short
+  // path tangent near the robot, not only from the far lookahead carrot.
+  double path_heading_error = 0.0;
+  bool low_speed_rotate = false;
+  if (params_->sirius_low_speed_rotate_enable &&
+    std::abs(speed.linear.x) < params_->sirius_low_speed_rotate_linear_threshold)
+  {
+    path_heading_error = getPathHeadingError(
+      transformed_plan, params_->sirius_low_speed_rotate_lookahead);
+    low_speed_rotate =
+      std::abs(path_heading_error) > params_->sirius_low_speed_rotate_heading_deadband;
+  }
+
   // Make sure we're in compliance with basic constraints
   // For shouldRotateToPath, using x_vel_sign in order to support allow_reversing
   // and rotate_to_path_carrot_pose for the direction carrot pose:
@@ -267,6 +321,9 @@ geometry_msgs::msg::TwistStamped RegulatedPurePursuitController::computeVelocity
     is_rotating_to_heading_ = true;
     double angle_to_goal = tf2::getYaw(transformed_plan.poses.back().pose.orientation);
     rotateToHeading(linear_vel, angular_vel, angle_to_goal, speed);
+  } else if (low_speed_rotate) {
+    is_rotating_to_heading_ = true;
+    rotateToHeading(linear_vel, angular_vel, path_heading_error, speed);
   } else if (shouldRotateToPath(rotate_to_path_carrot_pose, angle_to_heading, x_vel_sign)) {
     is_rotating_to_heading_ = true;
     rotateToHeading(linear_vel, angular_vel, angle_to_heading, speed);

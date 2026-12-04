@@ -14,7 +14,7 @@ import yaml
 TOPICS = '''
 /experiment_metadata /scan3 /scan /odom /odom/filtered /odometry/filtered /imu /magnetometer
 /Odometry /fastlio/diagnostics /diagnostics /rosout /tf /tf_static /robot_description /joint_states
-/cmd_vel /cmd_vel_nav /cmd_vel_nav_safe /collision_monitor_state /sirius/navigation_mode /cmd_vel_teleop /cmd_vel_web /cmd_vel_smoothed /cmd_vel_direct /cmd_vel_idle
+/cmd_vel /cmd_vel_nav /cmd_vel_nav_safe /collision_monitor_state /controller_selector /sirius/navigation_mode /cmd_vel_teleop /cmd_vel_web /cmd_vel_smoothed /cmd_vel_direct /cmd_vel_idle
 /amcl_pose /initialpose /map /map_updates /plan /optimal_trajectory /goal_pose
 /global_costmap/costmap /global_costmap/costmap_updates /global_costmap/costmap_raw
 /global_costmap/costmap_raw_updates /global_costmap/published_footprint /global_costmap/footprint
@@ -70,7 +70,7 @@ def snapshot(destination, workspace):
         nodes=''
     for node in dict.fromkeys(nodes.splitlines()):
         leaf=node.rsplit('/',1)[-1]
-        if leaf not in {'sam3_colored_map_loader','map_server','laser_mapping','map_localizer','robot_state_publisher'}:continue
+        if leaf not in {'sam3_colored_map_loader','map_server','laser_mapping','map_localizer','robot_state_publisher','controller_server','bt_navigator'}:continue
         dump=query('param','dump',node)
         if dump:
             target=destination/'parameters'/(node.strip('/').replace('/','_')+'.yaml')

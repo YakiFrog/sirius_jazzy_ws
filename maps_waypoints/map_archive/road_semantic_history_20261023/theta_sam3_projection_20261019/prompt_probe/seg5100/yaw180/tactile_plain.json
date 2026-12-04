@@ -1,0 +1,26 @@
+{
+  "network_frame_version": 2419,
+  "wall_seconds": 0.22323014598805457,
+  "duplicated_sbs_transport": false,
+  "input_shape": [
+    480,
+    640,
+    3
+  ],
+  "uploaded_jpeg_sha256": "98ad0d363289cc5fc3f5b387d28d139ebe57d72c3da35ba7ecd7292562a6777a",
+  "class_scores": {
+    "tactile paving": []
+  },
+  "settings": {
+    "prompt": "tactile paving",
+    "confidence_threshold": 0.5,
+    "class_thresholds": {
+      "tactile paving": 0.5
+    },
+    "resolution": 1008,
+    "color_mode": "semantic"
+  },
+  "prompt": "tactile paving",
+  "assigned_class_id": 4,
+  "assignment": "client-side from a sole prompt score map"
+}

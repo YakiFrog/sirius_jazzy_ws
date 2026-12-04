@@ -1,0 +1,18 @@
+{
+  "complete": true,
+  "prompt": "grass, yellow tactile paving, roadway, sidewalk",
+  "centers": [
+    300,
+    900,
+    1500,
+    2100,
+    2700,
+    3300,
+    3900,
+    4500,
+    5100,
+    5650
+  ],
+  "input_jpeg_identical_to": "perspective2_1008",
+  "class_id_assigned_client_side": 4
+}
