@@ -106,12 +106,41 @@ if (typeof module !== 'undefined') module.exports = {navigationDiagnosticState,n
 if (typeof document !== 'undefined') (() => {
   const host = document.querySelector('.top-status');
   if (!host || document.getElementById('navigation-diagnostics-button')) return;
-  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/static/navigation_diagnostics.css?v=20261204-speech-toggle'; document.head.append(style);
+  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/static/navigation_diagnostics.css?v=20261205-nav-speech-conditions'; document.head.append(style);
   const button = document.createElement('button'); button.id = 'navigation-diagnostics-button'; button.type = 'button'; button.dataset.tone = 'unknown';
   button.innerHTML = '<span>走行診断</span><b class="nav-diag-badge">未確認</b>'; button.setAttribute('aria-haspopup', 'dialog'); host.append(button);
   const dialog = document.createElement('dialog'); dialog.id = 'navigation-diagnostics-dialog'; dialog.setAttribute('aria-labelledby', 'nav-diag-title');
   dialog.innerHTML = `<div class="nav-diag-heading"><div><small>LIVE / 読み取り専用</small><h2 id="nav-diag-title">走行診断</h2></div><button type="button">閉じる</button></div>
-    <div class="nav-diag-speech-row"><label><input type="checkbox" id="nav-diag-speech-enabled"> 読み上げ</label><small id="nav-diag-speech-feedback">走行モード変更時にSiriusが読み上げます</small></div>
+    <div class="nav-diag-speech-row"><label><input type="checkbox" id="nav-diag-speech-enabled"> 自動読み上げ</label><small id="nav-diag-speech-feedback">該当する走行状態をSiriusFaceで読み上げます</small></div>
+    <details id="nav-speech-editor" class="nav-diag-help">
+      <summary>自動読み上げの設定</summary>
+      <div class="nav-speech-layout">
+        <nav id="nav-speech-events" aria-label="発話条件"></nav>
+        <div class="nav-speech-fields">
+          <h3 id="nav-speech-title">発話条件を選択</h3>
+          <section id="nav-speech-condition-card" class="nav-speech-card" hidden>
+            <h4>発話条件</h4><p id="nav-speech-condition-help"></p><div id="nav-speech-condition-inputs"></div>
+          </section>
+          <section class="nav-speech-card">
+            <label for="nav-speech-text"><strong>セリフ</strong></label><textarea id="nav-speech-text" rows="3" maxlength="140"></textarea>
+            <div class="nav-speech-actions">
+              <label>表情タグ <select id="nav-speech-expression"></select></label>
+              <button type="button" id="nav-speech-insert">＋ タグを挿入</button>
+            </div>
+            <p id="nav-speech-variables" class="nav-diag-note"></p>
+            <div class="nav-speech-preview">
+              <div class="nav-speech-live"><img id="nav-speech-face" alt="SiriusFaceの現在の表示" hidden><span id="nav-speech-face-empty">顔 未取得</span></div>
+              <div><strong>SiriusFace プレビュー</strong><br><button type="button" id="nav-speech-preview">▶ 試しに再生</button></div>
+            </div>
+          </section>
+          <div class="nav-speech-footer">
+            <p id="nav-speech-result" role="status" aria-live="polite"></p>
+            <button type="button" id="nav-speech-reset">既定に戻す</button>
+            <button type="button" id="nav-speech-save">保存</button>
+          </div>
+        </div>
+      </div>
+    </details>
     <section id="nav-diag-summary" data-tone="unknown" role="status"><span id="nav-diag-overall-badge" class="nav-diag-badge">未確認</span><div><h3 id="nav-diag-overall-title">現在の走行状態は未確認</h3><p id="nav-diag-overall-detail">受信待ち</p></div></section>
     <div class="nav-diag-legend"><span data-tone="ok">確認済み</span><span data-tone="blocked">停止要因</span><span data-tone="attention">要確認</span><span data-tone="idle">待機</span><span data-tone="unknown">未確認</span></div>
     <h3 class="nav-diag-section-title">まず、走行を止める要因を確認</h3><div class="nav-diag-gates"></div>
@@ -136,7 +165,7 @@ if (typeof document !== 'undefined') (() => {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error === 'auth' ? 'ログインが必要です' : (data.error || '設定を取得できません'));
       speechEnabled.checked = Boolean(data.enabled);
-      speechFeedback.textContent = data.enabled ? '走行モード変更時にSiriusが読み上げます' : '読み上げはオフです';
+      speechFeedback.textContent = data.enabled ? '該当する走行状態をSiriusFaceで読み上げます' : '読み上げはオフです';
     } catch (error) { speechFeedback.textContent = error.message; }
   }
   async function saveSpeechSetting() {
@@ -146,42 +175,151 @@ if (typeof document !== 'undefined') (() => {
         body:JSON.stringify({enabled:speechEnabled.checked}), signal:AbortSignal.timeout(5000)});
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || '設定を保存できません');
-      speechFeedback.textContent = data.enabled ? '走行モード変更時にSiriusが読み上げます' : '読み上げはオフです';
+      speechFeedback.textContent = data.enabled ? '該当する走行状態をSiriusFaceで読み上げます' : '読み上げはオフです';
     } catch (error) { speechFeedback.textContent = error.message; }
     finally { speechEnabled.disabled = false; }
   }
   speechEnabled.addEventListener('change', saveSpeechSetting);
   loadSpeechSetting();
-  let lastSpokenNavigationEvent = '';
-  let lastSpokenNavigationAt = 0;
-  async function speakNavigationEvent(entry) {
-    const value = entry && entry.value;
-    if (!entry || !entry.fresh || entry.age > 5 || !value || !value.text) return;
-    const text = String(value.text);
-    const failure = /(timed out|timeout|failed to create a plan|planner.*(fail|timeout)|compute_path.*fail|goal.*(fail|abort)|aborted|no valid control)/i.test(text);
-    const escape = /WaitPath escape turn/i.test(text);
-    const hold = /WaitPath holding/i.test(text);
-    if (!failure && !escape && !hold) return;
-    const key = String(value.node || '') + '|' + text;
-    const now = Date.now();
-    if (key === lastSpokenNavigationEvent && now - lastSpokenNavigationAt < 30000) return;
-    if (now - lastSpokenNavigationAt < 8000) return;
-    lastSpokenNavigationEvent = key; lastSpokenNavigationAt = now;
+  const editor = dialog.querySelector('#nav-speech-editor');
+  const eventList = editor.querySelector('#nav-speech-events');
+  const conditionCard = editor.querySelector('#nav-speech-condition-card');
+  const conditionInputs = editor.querySelector('#nav-speech-condition-inputs');
+  const faceImage = editor.querySelector('#nav-speech-face');
+  const faceEmpty = editor.querySelector('#nav-speech-face-empty');
+  let selectedLine;
+  const drafts = new Map();
+  const icons = {mppi_blocked:'!', mppi_detour:'↱', nav_backup:'↶', waitpath_wait:'Ⅱ',
+    waitpath_turn:'⟳', planner_fault:'◇', navigation_fault:'!', mode_changed:'⇄'};
+  const groups = [
+    ['MPPI · 通常系', key => key.startsWith('mppi_')],
+    ['Nav2 · 復旧', key => key === 'nav_backup'],
+    ['その他の条件', key => !key.startsWith('mppi_') && key !== 'nav_backup'],
+  ];
+  const speechText = editor.querySelector('#nav-speech-text');
+  const expressions = editor.querySelector('#nav-speech-expression');
+  const result = editor.querySelector('#nav-speech-result');
+  const setControls = disabled => editor.querySelectorAll('select,textarea,button,input').forEach(control => control.disabled = disabled);
+  const speechEndpoint = '/api/face/automatic-speech';
+  let voiceLines;
+  async function speechRequest(method, body) {
+    const response = await fetch(speechEndpoint, {
+      method, cache: 'no-store', signal: AbortSignal.timeout(8000),
+      headers: body ? {'Content-Type': 'application/json'} : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error === 'auth' ? 'ログインが必要です' : data.error || '処理に失敗しました');
+    return data;
+  }
+  let headerFace;
+  function syncFace() {
+    const url = headerFace?.getAttribute('src');
+    if (url && !headerFace.hidden) faceImage.src = url;
+    faceImage.hidden = !url || headerFace?.hidden;
+    faceEmpty.hidden = !faceImage.hidden;
+  }
+  const faceObserver = new MutationObserver(() => {
+    if (dialog.open && editor.open) syncFace();
+  });
+
+  function selectSpeechLine(line) {
+    if (selectedLine) drafts.set(selectedLine.key, {text:speechText.value,
+      values:[...conditionInputs.querySelectorAll('input')].map(input => input.value)});
+    selectedLine = line;
+    const draft = drafts.get(line.key);
+    editor.querySelector('#nav-speech-title').textContent = line.label;
+    speechText.value = draft ? draft.text : line.text;
+    conditionCard.hidden = !line.condition_help;
+    editor.querySelector('#nav-speech-condition-help').textContent = line.condition_help || '';
+    conditionInputs.replaceChildren(...(line.conditions || []).map((field, index) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      Object.assign(input, {type:'number', name:field.name, min:field.min, max:field.max,
+        step:'any', required:true, value:draft?.values[index] ?? field.value});
+      label.append(field.label, input, field.unit);
+      return label;
+    }));
+    for (const button of eventList.querySelectorAll('button'))
+      button.setAttribute('aria-pressed', String(button.dataset.key === line.key));
+    editor.querySelector('#nav-speech-variables').textContent = line.variables.length
+      ? '置き換え項目 ' + line.variables.map(key => '{' + key + '}').join('、') : '';
+    result.textContent = '';
+  }
+  editor.addEventListener('toggle', async () => {
+    if (!editor.open) return;
+    const currentFace = document.getElementById('mission-face-image');
+    if (currentFace !== headerFace) {
+      faceObserver.disconnect();
+      headerFace = currentFace;
+      if (headerFace) faceObserver.observe(headerFace, {attributes:true, attributeFilter:['src','hidden']});
+    }
+    syncFace();
+    if (voiceLines) return;
+    setControls(true);
     try {
-      const settings = await fetch('/api/face/speech-settings', {cache:'no-store', signal:AbortSignal.timeout(4000)});
-      const config = await settings.json();
-      if (!settings.ok || !config.enabled) return;
-      const planner = /(plan|planner|compute_path|経路)/i.test(text + ' ' + (value.node || ''));
-      const message = escape
-        ? '障害物を避けるため、少し旋回するのだ。'
-        : hold
-          ? '障害物を検知したのだ。少し旋回して回避を試すのだ。'
-          : planner
-            ? '経路の生成に失敗したのだ。周囲と地図を確認するのだ。'
-            : '走行に失敗したのだ。状態を確認してほしいのだ。';
-      await fetch('/api/face/action', {method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({action:'speak', text:message}), signal:AbortSignal.timeout(8000)});
-    } catch (error) { /* speech is best-effort and must not affect navigation */ }
+      const data = await speechRequest('GET');
+      for (const [name, filter] of groups) {
+        const lines = data.lines.filter(line => filter(line.key));
+        if (!lines.length) continue;
+        const group = document.createElement('section');
+        const heading = document.createElement('h4');
+        heading.textContent = name;
+        group.append(heading);
+        for (const line of lines) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.key = line.key;
+          const icon = document.createElement('span');
+          icon.setAttribute('aria-hidden', 'true');
+          icon.textContent = icons[line.key] || '♪';
+          button.append(icon, line.label);
+          button.addEventListener('click', () => selectSpeechLine(line));
+          group.append(button);
+        }
+        eventList.append(group);
+      }
+      voiceLines = data.lines;
+      expressions.replaceChildren(...data.expressions.map(tag => new Option('[' + tag + ']', tag)));
+      selectSpeechLine(voiceLines[0]);
+    } catch (error) { result.textContent = error.message; }
+    finally { setControls(!voiceLines); }
+  });
+  editor.querySelector('#nav-speech-insert').onclick = () => {
+    const tag = '[' + expressions.value + ']';
+    const start = speechText.selectionStart, end = speechText.selectionEnd;
+    if (speechText.value.length - (end - start) + tag.length > speechText.maxLength) {
+      result.textContent = 'セリフは140文字までです。';
+      return;
+    }
+    speechText.setRangeText(tag, start, end, 'end');
+    speechText.focus();
+  };
+  async function submitSpeech(action) {
+    if (!selectedLine) return;
+    const line = selectedLine, key = line.key;
+    const inputs = [...conditionInputs.querySelectorAll('input')];
+    if (action === 'save' && inputs.some(input => !input.reportValidity())) return;
+    setControls(true);
+    try {
+      const preview = action === 'preview', reset = action === 'reset';
+      const body = preview ? {key, text:speechText.value, preview:true}
+        : reset ? {key, text:null, reset_conditions:true}
+        : {key, text:speechText.value,
+           conditions:Object.fromEntries(inputs.map(input => [input.name, input.valueAsNumber]))};
+      const data = await speechRequest(preview ? 'POST' : 'PATCH', body);
+      if (!preview) {
+        Object.assign(line, data);
+        selectedLine = null;
+        drafts.delete(key);
+        selectSpeechLine(line);
+      }
+      result.textContent = preview ? '読み上げを依頼しました。' : reset ? '既定の設定に戻しました。' : '保存しました。';
+    } catch (error) { result.textContent = error.message; }
+    finally { setControls(false); }
+  }
+  for (const action of ['save', 'preview', 'reset']) {
+    editor.querySelector('#nav-speech-' + action).onclick = () => submitSpeech(action);
   }
   const definitions = [
     ['goal', 'ゴール受付', '目標位置をNav2が受け取る', '/navigate_to_pose/_action/status'],
@@ -293,7 +431,6 @@ if (typeof document !== 'undefined') (() => {
       }
     }
     const event = stages.event || {}; document.getElementById('nav-diag-event').textContent = event.value ? '[' + event.value.node + '] ' + event.value.text + '（' + event.age.toFixed(1) + '秒前）' : '通知は未取得です';
-    speakNavigationEvent(event);
   }
   let busy = false, lastPoll = 0;
   async function refresh(force = false) {

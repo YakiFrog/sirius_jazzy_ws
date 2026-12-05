@@ -188,6 +188,7 @@ protected:
   nav_msgs::msg::Path current_path_;
   double forward_sampling_distance_, angular_dist_threshold_, angular_disengage_threshold_;
   double rotate_to_heading_angular_vel_, max_angular_accel_;
+  double sirius_rotate_start_speed_{0.0};
   double control_duration_, simulate_ahead_time_;
   bool rotate_to_goal_heading_, in_rotation_, rotate_to_heading_once_;
   bool closed_loop_;

@@ -30,6 +30,7 @@ roboteq_ros2_driver:
     # 規定: 有効。蛇行・左右差・過電圧を改善(15F-0925ループで検証)。
     # falseにすると従来のオープンループ指令。
     closed_loop: true
+    right_wheel_start_duty: 58.0
     cl_kp: 120.0        # duty / (m/s)  15F-0925ループで最良
     cl_ki: 250.0        # duty / (m/s*s)
     cl_kd: 0.0

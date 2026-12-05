@@ -130,6 +130,7 @@ Roboteq::Roboteq() : Node("roboteq_ros2_driver")
     this->declare_parameter("diagnostics_poll_hz", 10.0);
     // ソフトウェア閉ループ車輪速度制御
     closed_loop = this->declare_parameter("closed_loop", false);
+    right_wheel_start_duty = this->declare_parameter("right_wheel_start_duty", 0.0);
     cl_kp = this->declare_parameter("cl_kp", 150.0);
     cl_ki = this->declare_parameter("cl_ki", 300.0);
     cl_kd = this->declare_parameter("cl_kd", 0.0);
@@ -421,6 +422,7 @@ void Roboteq::bumper_callback(const std_msgs::msg::Bool::SharedPtr stop_msg)
 void Roboteq::reset_closed_loop_state()
 {
     std::lock_guard<std::mutex> lock(speed_mutex_);
+    right_wheel_start_assist_.reset();
     target_right_speed_ = 0.0;
     target_left_speed_ = 0.0;
     cl_integral_r_ = 0.0;
@@ -1220,7 +1222,14 @@ void Roboteq::process_telemetry(const std::string &line)
         if (nums.size() >= 2) tel_voltage_ = nums[1] * 0.1;
         if (nums.size() >= 3) tel_voltage_5v_ = nums[2] * 0.001;
     } else if (key == "A") {
-        if (nums.size() >= 1) tel_current_ch1_ = nums[0] * 0.1;
+        if (nums.size() >= 1) {
+            tel_current_ch1_ = nums[0] * 0.1;
+            if (complete) {
+                tel_current_ch1_stamp_ = this->now().seconds();
+            } else {
+                tel_current_ch1_stamp_ = -1.0;
+            }
+        }
         if (nums.size() >= 2) tel_current_ch2_ = nums[1] * 0.1;
     } else if (key == "BA") {
         if (nums.size() >= 1) tel_battery_current_ch1_ = nums[0] * 0.1;
@@ -1531,6 +1540,23 @@ void Roboteq::control_loop()
     }
     duty_r = filtered_duty_r_;
     duty_l = filtered_duty_l_;
+    // Lifted tests showed current rising even with no right-wheel motion.
+    // Assist only the initial low-duty period, with fresh current and encoder feedback.
+    if (right_wheel_start_duty > 0.0) {
+        const double encoder_age = has_last_encoder_time_ ?
+            (now - last_encoder_time_).seconds() : -1.0;
+        bool current_ok;
+        {
+            std::lock_guard<std::mutex> lock(telemetry_mutex_);
+            const double current_age = now.seconds() - tel_current_ch1_stamp_;
+            current_ok = tel_current_ch1_stamp_ >= 0.0 && current_age >= 0.0 &&
+                current_age <= 0.15 && std::abs(tel_current_ch1_) < 4.0;
+        }
+        const bool telemetry_ok = current_ok && encoder_age >= 0.0 && encoder_age <= 0.15 &&
+            !low_voltage_stop_active_ && !resume_ramp_active_;
+        duty_r = right_wheel_start_assist_.apply(
+            duty_r, right_wheel_start_duty, commanded_r, actual_r, dt, telemetry_ok);
+    }
     const double dmax = (cl_max_duty > 0) ? static_cast<double>(cl_max_duty) : 1000.0;
     duty_r = std::max(-dmax, std::min(dmax, duty_r));
     duty_l = std::max(-dmax, std::min(dmax, duty_l));

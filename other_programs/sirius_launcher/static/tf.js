@@ -5,17 +5,31 @@ function updateTFHealth(data){
   const nav=document.querySelector('.nav-item[data-page="tf"]'),badge=document.getElementById('tf-error-badge');
   if(!badge)return;
   const panel=document.getElementById('tf-errors');
+  badge.hidden=false;
   if(!data.available){
-    badge.hidden=false;badge.textContent='?';badge.dataset.state='unknown';
-    nav.title='TF Tree · 監視データ未取得（現在の競合状態は未確認）';nav.setAttribute('aria-label',nav.title);
+    badge.textContent='?';badge.dataset.state='unknown';
+    nav.title='TF Tree · 監視データ未取得';nav.setAttribute('aria-label',nav.title);
     panel.hidden=true;return;
   }
   const conflicts=data.conflicts||[],cycles=data.cycles||[],frames=new Set([...conflicts,...cycles]);
-  const ready=data.readiness&&data.readiness.state==='ok';
-  badge.hidden=!frames.size&&!ready;badge.textContent=ready?'✓':frames.size>99?'99+':String(frames.size);badge.dataset.state=ready?'ok':'error';
-  nav.title=ready?'TF Tree · '+(data.readiness.summary||'シリウス準備OK'):frames.size?'TF Tree · 構成エラー '+frames.size+'フレーム（競合・循環）':'TF Tree';nav.setAttribute('aria-label',nav.title);
+  const edges=data.edges||[],ready=data.readiness?.state==='ok';
+  let detail;
+  if(frames.size){
+    badge.textContent=frames.size>99?'99+':String(frames.size);badge.dataset.state='error';
+    detail='構成エラー '+frames.size+'フレーム（競合・循環）';
+  }else if(!edges.some(edge=>!edge.stale)){
+    badge.textContent='×';badge.dataset.state='error';
+    detail=edges.length?'TFの更新が停止しています':'TFを受信していません';
+  }else if(ready){
+    badge.textContent='✓';badge.dataset.state='ok';
+    detail=data.readiness.summary||'シリウス準備OK';
+  }else{
+    badge.textContent='?';badge.dataset.state='unknown';
+    detail=data.readiness?.summary||'必要なTFを確認しています';
+  }
+  nav.title='TF Tree · '+detail;nav.setAttribute('aria-label',nav.title);
   panel.hidden=!frames.size;
-  const incoming=data.edges.filter(e=>conflicts.includes(e.child)&&!e.stale);
+  const incoming=edges.filter(e=>conflicts.includes(e.child)&&!e.stale);
   const shape=JSON.stringify([conflicts,cycles,incoming.map(e=>[e.parent,e.child,e.publisher,e.static])]);
   if(shape===TF_VIEW.errorShape)return;TF_VIEW.errorShape=shape;panel.replaceChildren();
   if(!frames.size)return;
@@ -160,6 +174,7 @@ async function pollTF(){
  const svg=document.getElementById('tf-svg');if(!svg)return;
  const badge=document.createElement('span');badge.id='tf-error-badge';badge.hidden=true;badge.setAttribute('aria-hidden','true');document.querySelector('.nav-item[data-page="tf"]').append(badge);
  const errors=document.createElement('section');errors.id='tf-errors';errors.className='tf-errors';errors.hidden=true;errors.setAttribute('role','alert');document.getElementById('tf-warning').before(errors);
+ updateTFHealth({available:false});
  const modes=document.createElement('div');modes.className='segmented tf-layout-switch';modes.setAttribute('role','group');modes.setAttribute('aria-label','TFツリー表示形式');
  for(const [layout,label] of [['hierarchy','階層'],['horizontal','横並び（ROS風）']]){const button=document.createElement('button');button.textContent=label;button.dataset.tfLayout=layout;button.onclick=()=>setTFLayout(layout);modes.append(button);}
  document.querySelector('.tf-tools').prepend(modes);setTFLayout(TF_VIEW.layout);

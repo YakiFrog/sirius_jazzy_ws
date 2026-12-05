@@ -1,0 +1,71 @@
+.speech-caption {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 36px;
+  padding: 0 32px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, #171d2d, #121722 70%);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.speech-caption[hidden] {
+  display: none;
+}
+
+.speech-caption-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.speech-caption-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 9px #78cfb580;
+  animation: speech-dot-pulse 1.3s ease-in-out infinite;
+}
+
+.speech-caption-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #e6ecfb;
+}
+
+.speech-caption[data-source="automatic_speak"] .speech-caption-label {
+  color: var(--mint);
+}
+
+@keyframes speech-dot-pulse {
+  0%, 100% { opacity: .55; transform: scale(.9); }
+  50% { opacity: 1; transform: scale(1.15); }
+}
+
+@media (max-width: 820px) {
+  .speech-caption {
+    min-height: 34px;
+    padding: 0 18px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 480px) {
+  .speech-caption {
+    padding: 0 14px;
+    gap: 8px;
+  }
+  .speech-caption-label {
+    font-size: 8px;
+  }
+}

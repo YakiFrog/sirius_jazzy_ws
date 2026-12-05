@@ -1,7 +1,7 @@
 <div class="guide-layout">
 <nav class="guide-toc surface" aria-label="ガイドの目次"><strong>目次</strong>
 <button data-guide-target="guide-start">01 はじめに・画面の見方</button><button data-guide-target="guide-programs">02 起動・停止・再起動</button><button data-guide-target="guide-terminal">03 ターミナルとログ</button><button data-guide-target="guide-teleop">04 テレオペ</button><button data-guide-target="guide-keys">05 ショートカット</button><button data-guide-target="guide-3d">06 3D表示と通信</button><button data-guide-target="guide-monitor">07 Monitor・TF・Topics</button><button data-guide-target="guide-battery">08 電源と緊急停止</button><button data-guide-target="guide-record">09 実験とROSBAG記録</button><button data-guide-target="guide-trouble">10 困ったとき</button>
-<button data-guide-target="guide-files">11 ファイル・お気に入り</button><button data-guide-target="guide-face">12 SiriusFace / Ear</button></nav>
+<button data-guide-target="guide-files">11 ファイル・お気に入り</button><button data-guide-target="guide-face">12 SiriusFace / Ear</button><button data-guide-target="guide-speech">13 Siriusの読み上げ一覧</button></nav>
 <div class="guide-main">
 <p class="guide-updated">操作仕様の確認日：2026年10月23日 · ロボットの状態は各画面で確認してください。</p>
 <section class="guide-section surface" id="guide-start" data-keywords="home 設定 スマホ モバイル リロード 更新 ロゴ fullscreen">
@@ -35,7 +35,7 @@
 <section class="guide-section surface" id="guide-teleop" data-keywords="cmd_vel ロボット操作 手動 速度 scn 移動 arrow comma period stop">
 <h2>テレオペ</h2>
 <ol><li>ヘッダーのテレオペボタン、または<kbd>Alt+T</kbd>で操作パネルを開きます。</li><li>ロボットの状態と表示される速度指令先を確認します。</li><li>「操作を有効にする」または<kbd>Alt+Enter</kbd>を押します。操作可能な間は縁が緑に光り、「キー操作 ON」を表示します。</li></ol>
-<div class="guide-table-wrap"><table><thead><tr><th>キー</th><th>操作</th></tr></thead><tbody><tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>並進の目標速度を ±0.1 m/s</td></tr><tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>旋回の目標速度を ±0.157 rad/s</td></tr><tr><td><kbd>,</kbd></td><td>並進の目標速度を0にする</td></tr><tr><td><kbd>.</kbd></td><td>旋回の目標速度を0にする</td></tr><tr><td><kbd>Space</kbd> / 全停止</td><td>並進・旋回を即時0にする（操作の有効状態を維持）</td></tr><tr><td><kbd>Alt+Enter</kbd></td><td>操作の有効／無効を切り替え</td></tr><tr><td><kbd>Esc</kbd></td><td>重ねて開いたテレオペを停止して閉じる</td></tr></tbody></table></div>
+<div class="guide-table-wrap"><table><thead><tr><th>キー</th><th>操作</th></tr></thead><tbody><tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>並進の目標速度を ±0.1 m/s</td></tr><tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>旋回の目標速度を ±0.157 rad/s（停止中のその場旋回は ±0.314 rad/s から開始）</td></tr><tr><td><kbd>,</kbd></td><td>並進の目標速度を0にする</td></tr><tr><td><kbd>.</kbd></td><td>旋回の目標速度を0にする</td></tr><tr><td><kbd>Space</kbd> / 全停止</td><td>並進・旋回を即時0にする（操作の有効状態を維持）</td></tr><tr><td><kbd>Alt+Enter</kbd></td><td>操作の有効／無効を切り替え</td></tr><tr><td><kbd>Esc</kbd></td><td>重ねて開いたテレオペを停止して閉じる</td></tr></tbody></table></div>
 <div class="guide-note"><p><strong>キーを離しても設定速度を維持します。</strong>1回押すごとに目標を変更し、押しっぱなしのキーリピートでは増やしません。<kbd>,</kbd>と<kbd>.</kbd>は減速して0へ近づけます。速度表示の下の「並進を0」「旋回を0」も使えます。即時停止は<kbd>Space</kbd>です。速度リセット・全停止の後も操作は有効なので、矢印キーでそのまま再開できます。</p></div>
 <p>タブ移動、画面・ウィンドウのフォーカス離脱、入力欄への移動、通信途絶では操作を無効にします。Lichtblick内にフォーカスがあると、その画面がキー入力を受け取るため、再度Launcherの操作パネルから有効にしてください。</p>
 <p>緊急停止中や状態を確認できない場合、操作ボタンもショートカットも有効にはできません。画面のキーはSCNと同じ加減速・速度上限を使います。3Dタブ内では境界をドラッグしてパネル幅を変更でき、調整開始時に操作を無効化します。</p>
@@ -85,4 +85,56 @@
 <h3>変更したUIが出ない</h3><p>上部左のロゴでページ全体を再読み込みします。ロゴ操作がまだ反映されていない古い画面では、ブラウザの再読み込みを使ってください。</p>
 </section>
 <section class="guide-section surface" id="guide-files" data-keywords="files ファイル フォルダ お気に入り pgm map waypoint rosbag ダウンロード"><h2>ファイルとフォルダのお気に入り</h2><p>Files（Alt+9 / MacはOption+9）では、NUCのフォルダとファイルを参照できます。「Map &amp; Waypoint」「ROSBAG」ボタンで実験データの保存先へ移動できます。パスの直接入力、階層リンク、名前検索にも対応します。</p><p>PGM地図・画像は選択するとプレビューできます。YAML・JSON・CSVなどはテキスト表示でき、「編集」で内容を変更・保存できます。512 KB以下のUTF-8テキストが対象です。JSONは形式チェック・整形に対応し、Ctrl＋S / ⌘Sで保存できます。保存前の版はバックアップされ、編集中にほかで変更されたファイルは上書きせず知らせます。それ以外はダウンロードして確認できます。項目の⋯から名前変更・移動・削除ができます。同名のファイルは上書きしません。</p><p>フォルダを開いて☆を押すとお気に入りに登録できます。登録はNUCに保存され、リロード後や別の端末でも使えます。★または登録項目の×で解除します。</p><h3>ヘッダーのAP表示</h3><p>「AP稼働」を押すと、NUCのアクセスポイントのWi-Fi名・URL・QRコードが表示されます。設定タブにも同じ案内があります。先にそのWi-Fiへ接続してからURLを開きます。</p><h3>名前変更・フォルダ作成・移動・削除</h3><p>「＋ フォルダ」で新規作成、項目の⋯で名前変更・移動・削除を選択します。移動先はフォルダ一覧やお気に入りから選べます。複数のフォルダは左のチェックボックスで選び、「選択した項目を移動」でまとめて移動します。「すべて選択」は現在の検索結果を選び、「選択解除」で解除できます。フォルダを移動・改名すると、お気に入りも追従します。</p><p>削除は確認後にゴミ箱へ移動します。「ゴミ箱」から元に戻せます。同名の項目がある場合は上書きせず中止します。ゴミ箱への移動では空き容量は増えません。</p><p>別ディスク間の移動は実行できません。地図YAMLなどに書かれた参照ファイル名は自動更新されません。</p></section>
-<section class="guide-section surface" id="guide-face" data-keywords="face ear LED 耳 点灯 点滅 左折 右折 旋回 表情 視線 顔 字幕 読み上げ 音声 ショートカット"><h2>SiriusFace / Ear</h2><p>Home上部のFaceカードで接続状況と現在の表情を確認し、「顔の操作」でパネルを開きます。通常の表情に加えて、バッテリー表示・故障・痛がる反応も選べます。視線、3秒間の字幕、短い読み上げも操作できます。故障は表示演出で、実際の異常判定とは別です。バッテリー画面はFace側の受信データに依存し、未受信時は既定値になる場合があります。</p><p>未起動なら「顔を起動」を押すと、NUCのデスクトップにある「Sirius Face UI」ショートカットを使います。起動済みなら新しく開きません。ヘッダーの顔ボタン、または「顔画面を表示」でNUCの顔ウィンドウへ切り替えます。顔画面では右上にマウスを寄せたときだけ「Launcherへ戻る」が現れます。マウスを離すと約1.5秒で隠れます。スマホからは操作パネルの「Launcher画面を表示」も使えます。NUC本体の Ctrl + Alt + F は両画面の切り替え、Ctrl + Alt + W はLauncherへの復帰です。</p><p>読み上げは現在の音声へ割り込みます。読み上げ欄では制御タグは使えません。表情や字幕は操作したときだけ変わり、実験状態との自動連動はまだありません。パネルを開くと有効なテレオペ操作は無効になります。</p><h3>行動指示</h3><p>「行動指示」では、Remote Controllerと同じように「左を向いて」「前に進んで」などの指示を送れます。「LLM経由」は自由な文章をFace側のLLMが解釈し、「LLMなし（直接）」はLLMを通さずナビゲーション側の指示パーサーへ直接送ります。クイックボタンは現在の方式で送信します。送信結果（受付・エラー）は行動指示欄の下に表示されます。移動を伴うため、周囲の安全と電子停止を確認してから使ってください。</p><p>各セクションの見出しを押すと折り畳めます。見出し右の6点ハンドルをドラッグすると、セクションの順番を入れ替えられます。スマホ・タブレットのタッチ操作にも対応し、端までドラッグすると自動スクロールします。折り畳み状態と並び順はブラウザに保存されます。デスクトップでは顔と耳の操作を左右に同時表示します。狭い画面では「顔」「耳LED」タブで切り替えます。</p><h3>耳LEDのテスト</h3><p>Homeの「耳の操作」、または顔操作パネルの「耳LED」タブから開きます。sirius_ble_gatewayで耳LEDを有効にし、左右とも接続されると操作できます。別のBLEノードを同時接続する必要はありません。</p><p>左折・右折は片側の緑点滅、旋回・ハザードは両側の黄点滅です。通常、赤の非常停止表示、選択色の点灯・点滅・左右交互・呼吸、虹色、消灯も選べます。時間は5〜30秒で、終了するとposの自動表示へ戻ります。「自動表示へ戻す」で途中終了できます。テレオペにも10秒間の表示テストボタンがあります。</p><p>「非常停止表示」はLEDだけのテストです。実際の緊急停止は電子停止ONを使ってください。実機の非常停止中はその表示が優先され、ほかの表示テストはできません。</p></section></div></div>
+<section class="guide-section surface" id="guide-face" data-keywords="face ear LED 耳 点灯 点滅 左折 右折 旋回 表情 視線 顔 字幕 読み上げ 音声 ショートカット"><h2>SiriusFace / Ear</h2><p>Home上部のFaceカードで接続状況と現在の表情を確認し、「顔の操作」でパネルを開きます。通常の表情に加えて、バッテリー表示・故障・痛がる反応も選べます。視線、3秒間の字幕、短い読み上げも操作できます。故障は表示演出で、実際の異常判定とは別です。バッテリー画面はFace側の受信データに依存し、未受信時は既定値になる場合があります。</p><p>未起動なら「顔を起動」を押すと、NUCのデスクトップにある「Sirius Face UI」ショートカットを使います。起動済みなら新しく開きません。ヘッダーの顔ボタン、または「顔画面を表示」でNUCの顔ウィンドウへ切り替えます。顔画面では右上にマウスを寄せたときだけ「Launcherへ戻る」が現れます。マウスを離すと約1.5秒で隠れます。スマホからは操作パネルの「Launcher画面を表示」も使えます。NUC本体の Ctrl + Alt + F は両画面の切り替え、Ctrl + Alt + W はLauncherへの復帰です。</p><p>読み上げは現在の音声へ割り込みます。読み上げ欄では制御タグは使えません。表情や字幕は操作したときだけ変わり、実験状態との自動連動はまだありません。パネルを開くと有効なテレオペ操作は無効になります。</p><h3>行動指示</h3><p>「行動指示」では、Remote Controllerと同じように「左を向いて」「前に進んで」などの指示を送れます。「LLM経由」は自由な文章をFace側のLLMが解釈し、「LLMなし（直接）」はLLMを通さずナビゲーション側の指示パーサーへ直接送ります。クイックボタンは現在の方式で送信します。送信結果（受付・エラー）は行動指示欄の下に表示されます。移動を伴うため、周囲の安全と電子停止を確認してから使ってください。</p><p>各セクションの見出しを押すと折り畳めます。見出し右の6点ハンドルをドラッグすると、セクションの順番を入れ替えられます。スマホ・タブレットのタッチ操作にも対応し、端までドラッグすると自動スクロールします。折り畳み状態と並び順はブラウザに保存されます。デスクトップでは顔と耳の操作を左右に同時表示します。狭い画面では「顔」「耳LED」タブで切り替えます。</p><h3>耳LEDのテスト</h3><p>Homeの「耳の操作」、または顔操作パネルの「耳LED」タブから開きます。sirius_ble_gatewayで耳LEDを有効にし、左右とも接続されると操作できます。別のBLEノードを同時接続する必要はありません。</p><p>左折・右折は片側の緑点滅、旋回・ハザードは両側の黄点滅です。通常、赤の非常停止表示、選択色の点灯・点滅・左右交互・呼吸、虹色、消灯も選べます。時間は5〜30秒で、終了するとposの自動表示へ戻ります。「自動表示へ戻す」で途中終了できます。テレオペにも10秒間の表示テストボタンがあります。</p><p>「非常停止表示」はLEDだけのテストです。実際の緊急停止は電子停止ONを使ってください。実機の非常停止中はその表示が優先され、ほかの表示テストはできません。</p></section>
+<section class="guide-section surface" id="guide-speech" data-keywords="読み上げ 音声 セリフ Nav2 WaitPath RPP 障害物 停止 復旧 リカバリー timeout 追従 ロックオン">
+<h2>Siriusの読み上げ一覧</h2>
+<p>走行診断の「自動読み上げの設定」で、発話条件を選んで編集できます。<code>[sad]</code> や <code>[happy]</code> は「タグを挿入」から追加できます。「試しに再生」で確認し、「保存」で次回の発話に反映します。下の表には既定のセリフを掲載しています。</p>
+<h3>障害物・Nav2の異常</h3>
+<p>走行診断の「読み上げ」で切り替えます。回避旋回の候補を選んだ場合、最終速度指令とオドメトリの両方で旋回を確認してから案内します。約1.2秒以内に確認できなければ待機を案内します。同じ待機中は繰り返さず、同じセリフの通知間隔は15秒以上です。</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">発話条件</th><th scope="col">セリフ</th><th scope="col">動作条件</th></tr></thead><tbody>
+<tr><td>MPPI・障害物で進めない</td><td>ごめんなさい。障害物があって進めないのだ。</td><td>安全監視の障害物反応と停止を確認。既定1.5秒</td></tr>
+<tr><td>MPPI・障害物を大きくよける</td><td>障害物をよけて進むのだ。</td><td>元の進路に障害物があり、回避軌道と車体が同じ側に移動。既定0.4 m／0.2 m</td></tr>
+<tr><td>Nav2・復旧で後退する</td><td>進み直すため、少し後退するのだ。</td><td>BackUp実行中に後退指令と車輪オドメトリを確認</td></tr>
+<tr><td>待機優先で障害物を検知し、停止して待つ</td><td>ごめんなさい。障害物があって進めないのだ。</td><td>NUCで自動。Launcherを閉じても有効</td></tr>
+<tr><td>待機優先で回避旋回の指令と実測角速度を確認</td><td>障害物を避けるため、少し旋回するのだ。</td><td>NUCで自動。Launcherを閉じても有効</td></tr>
+<tr><td>経路生成の失敗・タイムアウトを検出</td><td>経路の生成に失敗したのだ。周囲と地図を確認するのだ。</td><td>Launcherの監視プロセスがログを検出</td></tr>
+<tr><td>経路追従などの失敗・タイムアウトを検出</td><td>走行に失敗したのだ。状態を確認してほしいのだ。</td><td>Launcherの監視プロセスがログを検出</td></tr>
+</tbody></table></div>
+<h3>走行モード変更</h3>
+<p>Launcherから別のモードへの変更に成功し、「読み上げ」がオンのときに案内します。音声は秒速を小数第1位で読みます。</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">モード</th><th scope="col">設定上限</th><th scope="col">セリフ</th></tr></thead><tbody>
+<tr><td>normal</td><td>0.9 m/s</td><td>通常モード、秒速0.9メートルに変更しました</td></tr>
+<tr><td>normal_active</td><td>1 m/s</td><td>通常・探索強化モード、秒速1.0メートルに変更しました</td></tr>
+<tr><td>safe</td><td>0.4 m/s</td><td>ゆっくり安全モード、秒速0.4メートルに変更しました</td></tr>
+<tr><td>slow</td><td>0.2 m/s</td><td>超低速安全モード、秒速0.2メートルに変更しました</td></tr>
+<tr><td>wait_normal</td><td>0.6 m/s</td><td>待機優先モード、秒速0.6メートルに変更しました</td></tr>
+<tr><td>strict_normal</td><td>0.9 m/s</td><td>パス追従優先・通常モード、秒速0.9メートルに変更しました</td></tr>
+<tr><td>strict_safe</td><td>0.4 m/s</td><td>パス追従優先・ゆっくりモード、秒速0.4メートルに変更しました</td></tr>
+<tr><td>strict_slow</td><td>0.2 m/s</td><td>パス追従優先・超低速モード、秒速0.2メートルに変更しました</td></tr>
+<tr><td>wait_active</td><td>0.72 m/s</td><td>待機優先・高速モード、秒速0.7メートルに変更しました</td></tr>
+<tr><td>fast</td><td>1.2 m/s</td><td>高速モード、秒速1.2メートルに変更しました</td></tr>
+</tbody></table></div>
+<h3>対象追従</h3>
+<p><code>target_detect_and_follow</code> で追従を有効にし、<code>llm_goal</code> とSiriusFaceが動作しているときの案内です。</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">発話条件</th><th scope="col">セリフ</th></tr></thead><tbody>
+<tr><td>追従を有効にしたが、まだ対象が見つからない</td><td>追従する人を探しているのだ。僕の正面に立ってほしいのだ。</td></tr>
+<tr><td>追従する人をロックオン</td><td>追従する人をロックオンしたのだ。ついていくのだ。</td></tr>
+<tr><td>対象の位置更新が5秒を超えて途絶える</td><td>追従する人を見失ったのだ。いったん止まるのだ。</td></tr>
+<tr><td>見失ったあとに対象の位置更新が戻る</td><td>追従する人を見つけ直したのだ。またついていくのだ。</td></tr>
+<tr><td>追従対象が離れる（既定4 m）</td><td>あんまり僕から離れないでね、追いかけるのちょっと大変なのだ。</td></tr>
+<tr><td>追従対象がさらに離れる（既定8 m）</td><td>いま約〈距離〉メートル離れているのだ。それ以上離れたら見失うかもしれないのだ。</td></tr>
+</tbody></table></div>
+<details><summary>行動指示への応答</summary>
+<p><code>llm_goal</code> の行動指示経由での応答です。</p>
+<div class="guide-table-wrap"><table><thead><tr><th scope="col">指示・状態</th><th scope="col">セリフ</th></tr></thead><tbody>
+<tr><td>停止</td><td>了解、止まるのだ！</td></tr>
+<tr><td>走行を再開</td><td>了解、再開するのだ！／了解、再開命令を送ったのだ！</td></tr>
+<tr><td>目標を取り消す</td><td>了解、目標を取り消したのだ。</td></tr>
+<tr><td>電子緊急停止ONの指示</td><td>電子緊急停止が実行されたのだ！</td></tr>
+<tr><td>電子緊急停止OFFの指示</td><td>電子緊急停止を解除したのだ。</td></tr>
+<tr><td>電子緊急停止中に動く指示</td><td>電子緊急停止中だから動けないのだ！解除してからもう一度言ってほしいのだ。</td></tr>
+</tbody></table></div>
+</details>
+<p>ウェイポイント到達時は、ウェイポイントの <code>speech</code> に設定した文を読み上げます。顔の操作パネルから任意の文も読み上げられます。</p>
+</section>
+</div></div>

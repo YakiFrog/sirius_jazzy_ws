@@ -68,3 +68,51 @@
  #nav-diag-event{font-size:11px;line-height:1.7;overflow-wrap:anywhere}
 }
 .nav-diag-speech-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:9px 11px;border:1px solid var(--line);border-radius:8px;font-size:12px;line-height:1.6}.nav-diag-speech-row label{display:inline-flex;align-items:center;gap:7px;font-weight:650;cursor:pointer}.nav-diag-speech-row small{font-size:11px;color:var(--muted)}
+
+.nav-speech-fields { display: grid; gap: 10px; margin-top: 10px; }
+.nav-speech-fields label { display: grid; gap: 4px; font-size: 12px; }
+.nav-speech-fields textarea, .nav-speech-fields select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+.nav-speech-fields textarea { resize: vertical; }
+.nav-speech-actions { display: flex; align-items: end; flex-wrap: wrap; gap: 7px; }
+.nav-speech-fields > p { margin: 0; }
+
+.nav-speech-layout { display:grid;grid-template-columns:minmax(200px,.8fr) minmax(0,1.8fr);gap:18px;margin-top:12px; }
+#nav-speech-events { min-width:0;border-right:1px solid var(--line);padding-right:14px;max-height:500px;overflow:auto; }
+#nav-speech-events h4 { margin:6px 0 5px;color:var(--muted);font-size:12px; }
+#nav-speech-editor button { font:inherit;cursor:pointer;min-height:36px;padding:5px 10px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px; }
+#nav-speech-editor button:disabled { opacity:.6;cursor:default; }
+#nav-speech-events button { display:flex;align-items:center;gap:8px;width:100%;text-align:left;margin-bottom:5px; }
+#nav-speech-events button span { flex:0 0 1.35em;text-align:center;font-weight:750; }
+#nav-speech-events button[aria-pressed="true"] { border-color:#5784d3;border-left:3px solid #5784d3;background:color-mix(in srgb,var(--panel),#6697e5 16%);font-weight:700; }
+.nav-speech-fields { margin:0;align-content:start;min-width:0; }
+.nav-speech-fields h3 { margin:0;font-size:17px; }
+.nav-speech-card { border:1px solid var(--line);border-radius:10px;padding:11px;min-width:0; }
+.nav-speech-card[hidden] { display:none; }
+.nav-speech-card h4,.nav-speech-card p { margin:0 0 7px; }
+#nav-speech-condition-help { color:var(--muted); }
+#nav-speech-condition-inputs label { display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:flex-start;min-height:36px; }
+#nav-speech-condition-inputs input { width:5em;box-sizing:border-box;padding:5px 6px;font:inherit;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:var(--text); }
+.nav-speech-preview { display:flex;align-items:center;flex-wrap:wrap;gap:11px;margin-top:8px; }
+.nav-speech-preview button { margin-top:4px; }
+.nav-speech-live { display:grid;place-items:center;width:min(176px,100%);aspect-ratio:16/9;border-radius:7px;overflow:hidden;background:#070b10;color:#c9d4e6; }
+.nav-speech-live img { object-fit:contain;width:100%;height:100%; }
+.nav-speech-live [hidden] { display:none; }
+.nav-speech-footer { display:flex;justify-content:flex-end;align-items:center;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px; }
+#nav-speech-result { margin:0 auto 0 0;color:var(--muted); }
+#nav-speech-save { color:#fff!important;background:#245ba9!important;border-color:#245ba9!important; }
+@media(max-width:640px) {
+ .nav-speech-layout { grid-template-columns:1fr;gap:9px; }
+ #nav-speech-events { max-height:156px;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 4px 6px 0; }
+ #nav-speech-events section { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px; }
+ #nav-speech-events h4 { grid-column:1/-1; }
+ #nav-speech-events button { margin:0; }
+}

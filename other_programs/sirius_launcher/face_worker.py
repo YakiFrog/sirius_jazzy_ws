@@ -1,7 +1,40 @@
 """One bounded Face RPC, isolated in SiriusFace's own Python environment."""
 import json
+import os
 from pathlib import Path
+import re
 import sys
+import time
+from automatic_speech import validate_text
+import speech_state
+
+
+def wait_for_playback(timeout=20.0):
+    import grpc
+    import face_control_pb2_grpc as services
+    from google.protobuf.empty_pb2 import Empty
+
+    deadline = time.monotonic() + timeout
+    seen = False
+    quiet_since = None
+    with grpc.insecure_channel('127.0.0.1:50051') as channel:
+        stub = services.FaceServiceStub(channel)
+        while time.monotonic() < deadline:
+            try:
+                status = stub.GetStatus(Empty(), timeout=.8)
+                amount = float(status.current_parameters.get('lipSyncAmount', 0.0))
+            except Exception:
+                return
+            now = time.monotonic()
+            if amount > .05:
+                seen = True
+                quiet_since = None
+            elif seen:
+                if quiet_since is None:
+                    quiet_since = now
+                elif now - quiet_since >= .3:
+                    return
+            time.sleep(.1)
 
 
 def call(root, data):
@@ -12,15 +45,25 @@ def call(root, data):
     from google.protobuf.empty_pb2 import Empty
 
     action = data['action']
-    target = '127.0.0.1:50052' if action in {'speak', 'instruction'} else '127.0.0.1:50051'
+    target = '127.0.0.1:50052' if action in {'speak', 'automatic_speak', 'instruction'} else '127.0.0.1:50051'
     with grpc.insecure_channel(target) as channel:
-        if action == 'speak':
+        if action in {'speak', 'automatic_speak'}:
             text = data['text']
             # Plain speech must never route commands; instruction actions add the
             # [llm]/[nav] prefix explicitly below.
-            if '[' in text or ']' in text:
+            if action == 'automatic_speak':
+                text = validate_text(text)
+            elif '[' in text or ']' in text:
                 raise ValueError('読み上げには制御タグを使えません')
-            services.PythonControlServiceStub(channel).Speak(messages.SpeakRequest(text=text), timeout=2.5)
+            speech_id = f'{os.getpid()}-{time.time_ns()}'
+            display_text = re.sub(r'\[[^\]]+\]', '', text).strip()
+            speech_state.publish(speech_id, display_text, source=action)
+            try:
+                services.PythonControlServiceStub(channel).Speak(
+                    messages.SpeakRequest(text=text), timeout=2.5)
+                wait_for_playback()
+            finally:
+                speech_state.finish(speech_id)
             return {'ok': True}
         if action == 'instruction':
             mode = data.get('mode')

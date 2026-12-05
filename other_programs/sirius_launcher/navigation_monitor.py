@@ -1,10 +1,66 @@
 """Read-only navigation telemetry and lifecycle queries. Never changes state."""
 import math
+import threading
 import time
 from lifecycle_protocol import NODES as LIFECYCLE_NODES
 
 PREFLIGHT_NODES = ('bt_navigator', 'planner_server', 'controller_server',
                    'amcl', 'map_server', 'velocity_smoother', 'collision_monitor')
+
+
+class WaitPathAnnouncements:
+    """Convert WaitPath transitions into short, read-only voice notifications."""
+
+    WAIT = 'waitpath_wait'
+    TURN = 'waitpath_turn'
+
+    def __init__(self, announce):
+        self.announce = announce
+        self.hold_since = None
+        self.escape_since = None
+        self.last_spoken = {}
+        self.announced = False
+
+    def ingest(self, name, message, now):
+        if name != 'controller_server':
+            return
+        if message.startswith('WaitPath clear:'):
+            self.hold_since = self.escape_since = None
+            self.announced = False
+        elif message.startswith('WaitPath holding: collision predicted'):
+            self.hold_since = now
+            self.escape_since = None
+            self.announced = False
+        elif message.startswith('WaitPath escape turn:') and self.hold_since is not None:
+            self.escape_since = now
+
+    def rotation_confirmed(self, now, command, odom):
+        if command is None or odom is None:
+            return False
+        for seen_at, velocity in (command, odom):
+            if not (self.escape_since <= seen_at <= now and now - seen_at <= .35):
+                return False
+            x, yaw = velocity['x'], velocity['yaw']
+            if x is None or yaw is None or abs(x) > .05 or abs(yaw) < .04:
+                return False
+        return command[1]['yaw'] * odom[1]['yaw'] > 0
+
+    def poll(self, now, command=None, odom=None):
+        if self.hold_since is None or self.announced:
+            return
+        if self.escape_since is not None and self.rotation_confirmed(now, command, odom):
+            text = self.TURN
+        elif self.escape_since is not None and now - self.escape_since < 1.2:
+            return
+        elif now - self.hold_since < .6:
+            return
+        else:
+            text = self.WAIT
+        self.announced = True
+        if now - self.hold_since < 3 and now - self.last_spoken.get(text, -math.inf) >= 15:
+            self.last_spoken[text] = now
+            self.announce(text)
+
 
 class NavigationState:
     def __init__(self):
@@ -79,7 +135,35 @@ class NavigationReceiver:
         from lifecycle_msgs.srv import GetState
         from sensor_msgs.msg import LaserScan
         from rclpy.qos import qos_profile_sensor_data
+        from face_bridge import FaceBridge, FaceError
+        from automatic_speech import render_line
+        from navigation_speech import watch_navigation_speech
+        from navigation_speech_output import NavigationSpeechOutput
         self.state = NavigationState()
+        face = FaceBridge()
+
+        def speech_enabled():
+            return face.speech_settings()['enabled']
+
+        def send(text, direction):
+            face.rpc({'action': 'automatic_speak', 'text': text})
+            gaze = {'前方': 'center', '後方': 'center', '左側': 'left', '右側': 'right'}.get(direction)
+            if gaze:
+                try:
+                    face.action({'action': 'gaze', 'direction': gaze})
+                except (FaceError, OSError, ValueError) as error:
+                    node.get_logger().debug(f'視線移動をスキップ: {error}')
+
+        output = NavigationSpeechOutput(send, speech_enabled, node.get_logger())
+
+        def announce(key, **variables):
+            if not speech_enabled():
+                return False
+            return output.enqueue(key, render_line(key, **variables), variables.get('direction'))
+
+        announcements = WaitPathAnnouncements(announce)
+        self.speech_timer = node.create_timer(.2, lambda: announcements.poll(
+            time.monotonic(), self.state.values.get('output'), self.state.values.get('motion_velocity')))
         self.subscriptions = []
         def receive(kind, convert):
             return lambda msg: self.state.ingest(kind, convert(msg), time.monotonic())
@@ -101,7 +185,12 @@ class NavigationReceiver:
             subscribe(TransitionEvent,'/'+name+'/transition_event',
                 receive('lifecycle/'+name,lambda m:{'id':m.goal_state.id,'label':m.goal_state.label,
                                                   'active':m.goal_state.id==3}))
-        subscribe(Odometry, '/odom', receive('motion', lambda m: velocity(m.twist.twist)['moving']))
+        def odom(msg):
+            now = time.monotonic()
+            measured = velocity(msg.twist.twist)
+            self.state.ingest('motion', measured['moving'], now)
+            self.state.ingest('motion_velocity', measured, now)
+        subscribe(Odometry, '/odom', odom)
         def driver(msg):
             now = time.monotonic()
             self.state.ingest('driver', bool(msg.estop_active), now)
@@ -115,6 +204,8 @@ class NavigationReceiver:
                     s.goal_info.stamp.sec, s.goal_info.stamp.nanosec))
                 self.state.ingest('goal', latest.status, time.monotonic())
         subscribe(GoalStatusArray, '/navigate_to_pose/_action/status', goals)
+        self.navigation_speech_subscriptions, self.navigation_speech_timer = watch_navigation_speech(
+            node, self.state, announce)
         def diagnostics(msg):
             for status in msg.status:
                 if status.name != 'twist_mux: Twist mux status':
@@ -125,6 +216,10 @@ class NavigationReceiver:
                         self.state.ingest('lock', text.startswith('locked '), time.monotonic())
         subscribe(DiagnosticArray, '/diagnostics', diagnostics)
         def logs(msg):
+            if msg.name == 'controller_server' and msg.msg.startswith('WaitPath '):
+                timestamp = msg.stamp.sec + msg.stamp.nanosec / 1e9
+                if 0 <= time.time() - timestamp < 3:
+                    announcements.ingest(msg.name, msg.msg, time.monotonic())
             name=msg.name.replace('.','/')
             if name in LIFECYCLE_NODES and (msg.level>=30 or any(t in msg.msg for t in ('Activating','Configuring','Checking transform','Timed out waiting','Failed to activate'))):
                 self.state.ingest('lifecycle_log/'+name,{'level':msg.level,'text':msg.msg[:500]},time.monotonic())

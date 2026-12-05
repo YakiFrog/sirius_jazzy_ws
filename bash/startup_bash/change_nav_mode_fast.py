@@ -211,7 +211,12 @@ class ParameterSetter(Node):
 def speak_mode(mode):
     text = navigation_mode_speech(mode)
     try:
-        from sirius_navigation.dialogue.face_client import FaceClient
+        from sirius_navigation.dialogue.face_client import FaceClient, automatic_speech_override
+
+        text = automatic_speech_override(
+            'mode_changed', mode=NAVIGATION_MODE_PRESENTATION[mode]['label'],
+            speed=f"{NAVIGATION_MODE_INFO[mode]['speed']:.1f}",
+        ) or text
 
         output = sys.stderr if JSON_OUTPUT else sys.stdout
         with redirect_stdout(output):

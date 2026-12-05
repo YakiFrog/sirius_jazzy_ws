@@ -60,6 +60,8 @@ void RotationShimController::configure(
   nav2_util::declare_parameter_if_not_declared(
     node, plugin_name_ + ".rotate_to_heading_angular_vel", rclcpp::ParameterValue(1.8));
   nav2_util::declare_parameter_if_not_declared(
+    node, plugin_name_ + ".sirius_rotate_start_speed", rclcpp::ParameterValue(0.0));
+  nav2_util::declare_parameter_if_not_declared(
     node, plugin_name_ + ".max_angular_accel", rclcpp::ParameterValue(3.2));
   nav2_util::declare_parameter_if_not_declared(
     node, plugin_name_ + ".simulate_ahead_time", rclcpp::ParameterValue(1.0));
@@ -81,6 +83,7 @@ void RotationShimController::configure(
     plugin_name_ + ".rotate_to_heading_angular_vel",
     rotate_to_heading_angular_vel_);
   node->get_parameter(plugin_name_ + ".max_angular_accel", max_angular_accel_);
+  node->get_parameter(plugin_name_ + ".sirius_rotate_start_speed", sirius_rotate_start_speed_);
   node->get_parameter(plugin_name_ + ".simulate_ahead_time", simulate_ahead_time_);
 
   primary_controller = node->get_parameter(plugin_name_ + ".primary_controller").as_string();
@@ -331,6 +334,18 @@ RotationShimController::computeRotateToHeadingCommand(
     cmd_vel.twist.angular.z = sign * max_vel_to_stop;
   }
 
+  // Sirius can pivot on only one wheel when the first yaw command is too small.
+  // Raise the starting command only while nearly stationary and with enough heading
+  // error left to brake. Keep fine goal alignment and the collision check intact.
+  const double start_speed = std::min(sirius_rotate_start_speed_, rotate_to_heading_angular_vel_);
+  if (fabs(velocity.linear.x) < 0.02 && fabs(velocity.angular.z) < 0.05 &&
+    fabs(angular_distance_to_heading) > angular_dist_threshold_ &&
+    max_vel_to_stop >= start_speed && cmd_vel.twist.angular.z * sign >= 0.0 &&
+    fabs(cmd_vel.twist.angular.z) < start_speed)
+  {
+    cmd_vel.twist.angular.z = sign * start_speed;
+  }
+
   isCollisionFree(cmd_vel, angular_distance_to_heading, pose);
   return cmd_vel;
 }
@@ -423,6 +438,8 @@ RotationShimController::dynamicParametersCallback(std::vector<rclcpp::Parameter>
         forward_sampling_distance_ = parameter.as_double();
       } else if (name == plugin_name_ + ".rotate_to_heading_angular_vel") {
         rotate_to_heading_angular_vel_ = parameter.as_double();
+      } else if (name == plugin_name_ + ".sirius_rotate_start_speed") {
+        sirius_rotate_start_speed_ = parameter.as_double();
       } else if (name == plugin_name_ + ".max_angular_accel") {
         max_angular_accel_ = parameter.as_double();
       } else if (name == plugin_name_ + ".simulate_ahead_time") {

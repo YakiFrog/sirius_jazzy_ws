@@ -16,6 +16,8 @@ from uuid import uuid4
 from flask import Blueprint, Response, jsonify, request
 from fullscreen_workspace import ensure_fullscreen
 from launcher_windows import launcher_windows
+import automatic_speech
+import speech_state
 
 EXPRESSIONS = {'normal', 'happy', 'angry', 'sad', 'surprised', 'cat', 'wink', 'pien',
                'sleeping', 'battery', 'failure', 'hurt'}
@@ -409,8 +411,10 @@ class FaceBridge:
             raise FaceError('SiriusFaceの通信環境が見つかりません')
         try:
             env = {key: value for key, value in os.environ.items() if key not in {'PYTHONPATH', 'PYTHONHOME'}}
+            wait_for_playback = payload.get('action') in {'speak', 'automatic_speak'}
             result = subprocess.run([str(python), str(Path(__file__).with_name('face_worker.py')), str(self.root)],
-                                    input=json.dumps(payload), capture_output=True, text=True, timeout=4, env=env)
+                                    input=json.dumps(payload), capture_output=True, text=True,
+                                    timeout=30 if wait_for_playback else 4, env=env)
             data = json.loads(result.stdout.splitlines()[-1])
         except (OSError, ValueError, IndexError, subprocess.TimeoutExpired) as error:
             raise FaceError('SiriusFaceの応答を確認できません') from error
@@ -548,6 +552,14 @@ def register_face(app, auth_ok, bridge=None):
         except (FaceError, OSError, subprocess.SubprocessError) as error:
             return jsonify(error=str(error)), 503
 
+    @bp.get('/api/face/speech-now')
+    def speech_now():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        response = jsonify(speech_state.snapshot())
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
     @bp.get('/api/face/speech-settings')
     def speech_settings():
         if not auth_ok():
@@ -568,6 +580,41 @@ def register_face(app, auth_ok, bridge=None):
             return jsonify(error=str(error)), 503
         response.headers['Cache-Control'] = 'no-store'
         return response
+
+    @bp.route('/api/face/automatic-speech', methods=['GET', 'PATCH', 'POST'])
+    def automatic_speech_settings():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        if request.method == 'GET':
+            response = jsonify(lines=automatic_speech.lines_for_editor(),
+                               expressions=automatic_speech.EXPRESSIONS)
+            response.headers['Cache-Control'] = 'no-store'
+            return response
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict) or not isinstance(data.get('key'), str):
+            return jsonify(error='発話条件を指定してください'), 400
+        key = data['key']
+        try:
+            if request.method == 'PATCH':
+                if 'text' not in data:
+                    raise ValueError('セリフを入力してください')
+                automatic_speech.save_line(key, data['text'], conditions=data.get('conditions'),
+                                           reset_conditions=data.get('reset_conditions') is True)
+                return jsonify(automatic_speech.line_for_editor(key))
+            if data.get('preview') is True:
+                text = automatic_speech.validate_template(key, data.get('text'))
+                text = automatic_speech.render_line(key, preview=text)
+            elif key in {'planner_fault', 'navigation_fault'}:
+                # Older open tabs may still report navigation faults. The
+                # server-side monitor owns these automatic announcements.
+                return jsonify(ok=True, skipped=True)
+            else:
+                raise ValueError('発話条件を一覧から選んでください')
+            return jsonify(bridge.rpc({'action': 'automatic_speak', 'text': text}))
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
 
     @bp.get('/api/face/speech-presets')
     def speech_presets():

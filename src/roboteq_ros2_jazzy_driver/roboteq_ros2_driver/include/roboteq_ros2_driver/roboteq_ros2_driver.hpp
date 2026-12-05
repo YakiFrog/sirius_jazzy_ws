@@ -1,6 +1,7 @@
 #ifndef ROBOTEQ_ROS2_DRIVER__ROBOTEQ_ROS2_DRIVER_HPP_
 #define ROBOTEQ_ROS2_DRIVER__ROBOTEQ_ROS2_DRIVER_HPP_
 
+#include "roboteq_ros2_driver/right_wheel_start_assist.hpp"
 #include <math.h>
 #include <unistd.h>
 
@@ -47,6 +48,7 @@ class Roboteq : public rclcpp::Node
   double tel_voltage_internal_{0.0};
   double tel_voltage_5v_{0.0};
   double tel_current_ch1_{0.0};
+  double tel_current_ch1_stamp_{-1.0};
   double tel_current_ch2_{0.0};
   double tel_battery_current_ch1_{0.0};
   double tel_battery_current_ch2_{0.0};
@@ -79,6 +81,8 @@ class Roboteq : public rclcpp::Node
   // PI補正を足して !G を送る。Roboteq内蔵閉ループはゲイン分解能が粗く発振するため、
   // ROS側で閉ループを構成する。
   bool closed_loop{};
+  double right_wheel_start_duty{};
+  RightWheelStartAssist right_wheel_start_assist_;
   double cl_kp{};
   double cl_ki{};
   double cl_kd{};

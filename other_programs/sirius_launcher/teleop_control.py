@@ -4,6 +4,7 @@ import math
 
 class VelocityControl:
     LINEAR_STEP, ANGULAR_STEP = .1, .157
+    ROTATION_START_SPEED = .314
     LINEAR_MAX, ANGULAR_MAX = 2., 3.14
     LINEAR_ACCEL, ANGULAR_ACCEL = .8, 1.
     TIMEOUT = 1.
@@ -67,10 +68,14 @@ class VelocityControl:
                 self.target_linear = min(self.LINEAR_MAX, self.target_linear+self.LINEAR_STEP)
             elif key == 66:
                 self.target_linear = max(-self.LINEAR_MAX, self.target_linear-self.LINEAR_STEP)
-            elif key == 68:
-                self.target_angular = min(self.ANGULAR_MAX, self.target_angular+self.ANGULAR_STEP)
-            elif key == 67:
-                self.target_angular = max(-self.ANGULAR_MAX, self.target_angular-self.ANGULAR_STEP)
+            elif key in (68, 67):
+                direction = 1 if key == 68 else -1
+                angular = self.target_angular + direction * self.ANGULAR_STEP
+                # On Sirius, a 0.157 rad/s pivot request could start only one wheel.
+                # Skip that target for pivot keys while keeping fine steering on the move.
+                if self.target_linear == 0 and 0 < abs(angular) < self.ROTATION_START_SPEED:
+                    angular = direction * self.ROTATION_START_SPEED if angular * direction > 0 else 0.
+                self.target_angular = max(-self.ANGULAR_MAX, min(self.ANGULAR_MAX, angular))
             elif key == 44:
                 self.target_linear = 0.
             elif key == 46:
