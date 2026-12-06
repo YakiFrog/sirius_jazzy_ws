@@ -35,6 +35,51 @@ if (typeof document !== 'undefined') (() => {
   identity.after(face);
   const diagnostic=document.getElementById('navigation-diagnostics-button');if(diagnostic){face.append(diagnostic);diagnostic.title='走行診断の詳細を開く';}
   face.querySelector('button').onclick=()=>document.getElementById('face-panel-open')?.click();
+  const facePreview=face.querySelector('.mission-face-preview');
+  const subtitle=document.createElement('div');
+  subtitle.className='launcher-face-subtitle';
+  subtitle.hidden=true;
+  subtitle.setAttribute('role','status');
+  const subtitleText=document.createElement('span');
+  subtitle.append(subtitleText);
+  document.body.append(subtitle);
+
+  function placeSubtitle(){
+    if(subtitle.hidden)return;
+    const anchor=facePreview.getBoundingClientRect();
+    const center=anchor.left+anchor.width/2;
+    const width=subtitle.offsetWidth;
+    const left=Math.min(Math.max(12,center-width/2),window.innerWidth-width-12);
+    subtitle.style.setProperty('--subtitle-left',left+'px');
+    subtitle.style.setProperty('--subtitle-top',Math.max(anchor.bottom,bar.getBoundingClientRect().bottom)+8+'px');
+    subtitle.style.setProperty('--subtitle-tail',center-left+'px');
+  }
+  const subtitleLayout=new ResizeObserver(placeSubtitle);
+  subtitleLayout.observe(bar);
+  subtitleLayout.observe(facePreview);
+  window.addEventListener('resize',placeSubtitle);
+  let subtitleBusy=false;
+  function showSubtitle(text){
+    const visible=typeof text==='string'?text.replace(/\[[^\]\r\n]*\]/g,'').trim():'';
+    if(subtitleText.textContent===visible)return;
+    subtitle.hidden=!visible;
+    subtitleText.textContent=visible;
+    placeSubtitle();
+  }
+  async function pollSubtitle(){
+    if(subtitleBusy||document.hidden)return;
+    subtitleBusy=true;
+    try{
+      const response=await fetch('/api/face/subtitle',{cache:'no-store',signal:AbortSignal.timeout(1800)});
+      if(!response.ok)throw Error();
+      const data=await response.json();
+      if(!document.hidden)showSubtitle(data.text);
+    }catch(error){showSubtitle('');}
+    finally{subtitleBusy=false;}
+  }
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)showSubtitle('');else pollSubtitle();});
+  setInterval(pollSubtitle,450);
+  pollSubtitle();
   const heading=document.createElement('div');heading.className='operations-heading';heading.innerHTML='<h1>ホーム</h1><p>ロボットの状態と、よく使う操作</p><p class="screen-switch-help">NUCの画面切替：<span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>F</kbd> 顔／Launcher</span><span><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>W</kbd> Launcherを表示</span></p>';
   const summary=document.createElement('section');summary.className='operations-summary panel';summary.setAttribute('aria-label','走行と電源の要約');
   summary.innerHTML='<div><small>現在の状態</small><strong id="operations-stop">未確認</strong></div><button type="button" id="operations-readiness"><small>解除前チェック</small><strong>未確認</strong></button><button type="button" id="operations-power"><small>電源出力</small><strong class="power-port-icons"><span data-power-port="ac" title="ACコンセント出力"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="5"/><path d="M9 7v5m6-5v5"/><path d="M10 17a2 2 0 0 1 4 0"/></svg><span>—</span></span><span data-power-port="dc" title="シガーソケット出力"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="10" r="7"/><circle cx="12" cy="10" r="2"/><path d="M5 10h2m10 0h2M8 16v5h8v-5"/></svg><span>—</span></span></strong></button><p id="operations-note">診断データの受信を待っています</p>';

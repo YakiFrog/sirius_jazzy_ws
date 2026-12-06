@@ -55,6 +55,22 @@ def call(root, data):
                 text = validate_text(text)
             elif '[' in text or ']' in text:
                 raise ValueError('読み上げには制御タグを使えません')
+            if action in {'speak', 'automatic_speak'} and isinstance(data.get('voice'), dict):
+                voice = data['voice']
+                allowed = ('style_id', 'speed', 'pitch', 'intonation', 'volume')
+                values = []
+                for key in allowed:
+                    if key not in voice:
+                        continue
+                    if key == 'style_id':
+                        values.append(f'style_id={int(voice[key])}')
+                    else:
+                        values.append(f'{key}={float(voice[key]):.2f}')
+                if values:
+                    text = '[voice:' + ','.join(values) + ']' + text
+            elif action == 'speak' and data.get('speed') is not None:
+                speed = float(data['speed'])
+                text = f'[speed={speed:.2f}]' + text
             speech_id = f'{os.getpid()}-{time.time_ns()}'
             display_text = re.sub(r'\[[^\]]+\]', '', text).strip()
             speech_state.publish(speech_id, display_text, source=action)

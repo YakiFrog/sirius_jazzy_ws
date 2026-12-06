@@ -45,7 +45,8 @@ from topic_monitor import TopicMonitor
 from process_health import LogHealth, battery_health, readiness_health, readiness_pattern
 from input_wait import InputWaitMonitor
 from emergency_stop_command import send_emergency_stop
-from navigation_control import send_navigation_control
+from battery_output_command import send_battery_dc_output
+from navigation_control import COMMANDS as NAV_CONTROL_COMMANDS, send_navigation_control, send_waypoint_control
 from teleop_process import TeleopBridge
 from teleop_control import VelocityControl
 from documentation_notes import register_documentation_notes
@@ -67,6 +68,7 @@ RESOURCES = ResourceMonitor()
 TF_MONITOR = TFMonitor()
 TOPIC_MONITOR = TopicMonitor()
 EMERGENCY_STOP_LOCK = threading.Lock()
+BATTERY_OUTPUT_LOCK = threading.Lock()
 NAV_MODE = NavModeService()
 
 app = Flask(__name__)
@@ -782,6 +784,7 @@ def attach_preset_origins(status):
     for name, state in status.items():
         spec = specs.get(name, {})
         identity = process_identity(state.get('pid'))
+        state['process_identity'] = identity if name in BUTTONS else None
         state['started_by_presets'] = (spec.get('presets', [])
                                       if identity is not None and spec.get('identity') == identity else [])
 
@@ -798,7 +801,10 @@ def running_program_names():
 
 
 def restart_all_programs(domain="", restore=False):
-    names = running_program_names()
+    return restart_programs(running_program_names(), domain, restore)
+
+
+def restart_programs(names, domain, restore, expected=None):
     if not names:
         return {"count": 0, "stopped": [], "started": [], "restored": [], "failed": []}
 
@@ -817,12 +823,17 @@ def restart_all_programs(domain="", restore=False):
     stopped = []
     failed = []
     ready = set()
-    for name, _, _, _ in plans:
+    # For a selection, stop in reverse startup order and start in startup order.
+    stop_order = plans if expected is None else reversed(plans)
+    for name, _, _, _ in stop_order:
+        if expected is not None and program_identity(name) != expected[name]:
+            failed.append({"name": name, "action": "stop", "error": "稼働状態が変わりました"})
+            continue
         ok, message = stop_one(name)
         if ok:
             stopped.append(name)
             ready.add(name)
-        elif message == "not started":
+        elif message == "not started" and expected is None:
             ready.add(name)
         else:
             failed.append({"name": name, "action": "stop", "error": message})
@@ -835,6 +846,9 @@ def restart_all_programs(domain="", restore=False):
         if name not in ready:
             continue
         ok, message = start_one(name, plan_domain, command=plan_command)
+        if expected is not None and ok and message.startswith("already running"):
+            failed.append({"name": name, "action": "start", "error": "別の起動を検出しました"})
+            continue
         if ok:
             started.append(name)
             if was_restored:
@@ -1307,6 +1321,47 @@ def api_restart_all():
     return jsonify(result)
 
 
+@app.route("/api/programs/bulk", methods=["POST"])
+def api_bulk_programs():
+    if not auth_ok():
+        return jsonify({"error": "auth"}), 401
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or body.get("action") not in ("stop", "restart"):
+        return jsonify({"error": "一括操作を指定してください"}), 400
+    targets = body.get("targets")
+    if not isinstance(targets, list) or not 1 <= len(targets) <= len(BUTTONS):
+        return jsonify({"error": "操作するプログラムを選択してください"}), 400
+
+    expected = {}
+    for target in targets:
+        name = target.get("name") if isinstance(target, dict) else None
+        identity = target.get("identity") if isinstance(target, dict) else None
+        if (not isinstance(name, str) or name not in BUTTONS or name in expected
+                or not isinstance(identity, list) or len(identity) != 2
+                or type(identity[0]) is not int or identity[0] <= 0
+                or type(identity[1]) not in (int, float) or not 0 < identity[1] < float("inf")):
+            return jsonify({"error": "対象を一覧から選び直してください"}), 400
+        expected[name] = identity
+
+    names = sorted(expected, key=lambda name: expected[name][1])
+    with LOCK:
+        if body["action"] == "restart":
+            return jsonify(restart_programs(
+                names, str(body.get("domain", "")), body.get("restore") is True, expected))
+
+        stopped, failed = [], []
+        for name in reversed(names):
+            if program_identity(name) != expected[name]:
+                failed.append({"name": name, "action": "stop", "error": "稼働状態が変わりました"})
+                continue
+            ok, message = stop_one(name)
+            if ok:
+                stopped.append(name)
+            else:
+                failed.append({"name": name, "action": "stop", "error": message})
+    return jsonify({"stopped": stopped, "failed": failed})
+
+
 @app.route("/api/restart_server", methods=["POST"])
 def api_restart_server():
     """Webサーバー自身を再起動する。
@@ -1566,7 +1621,11 @@ def api_navigation_control():
         return jsonify(error='別の走行指令を送信中です'), 409
     try:
         domain = NAV_MODE.domain(body.get("domain") or DEFAULT_DOMAIN or "53")
-        result, status = send_navigation_control(body.get("command"), domain)
+        command = body.get("command")
+        if command in NAV_CONTROL_COMMANDS:
+            result, status = send_navigation_control(command, domain)
+        else:
+            result, status = send_waypoint_control(command, domain, body.get("route_id"), body.get("index"))
     except ValueError as error:
         return jsonify({"ok": False, "error": str(error)}), 400
     finally:
@@ -1632,6 +1691,22 @@ def api_battery():
     response = jsonify({**data, "domain": telemetry.get("domain", DEFAULT_DOMAIN)})
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@app.route("/api/battery/dc-output", methods=["POST"])
+def api_battery_dc_output():
+    if not auth_ok():
+        return jsonify({"error": "auth"}), 401
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict) or type(body.get("active")) is not bool:
+        return jsonify({"error": "active must be boolean"}), 400
+    if not BATTERY_OUTPUT_LOCK.acquire(blocking=False):
+        return jsonify({"error": "シガー出力指令を送信中です"}), 409
+    try:
+        result = send_battery_dc_output(body["active"], DEFAULT_DOMAIN)
+        return jsonify(result), 200 if result.get("sent") else 502
+    finally:
+        BATTERY_OUTPUT_LOCK.release()
 
 
 @app.route("/api/resources")

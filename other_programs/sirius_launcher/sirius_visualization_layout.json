@@ -1,5 +1,49 @@
 {
   "configById": {
+    "Image!28498t1": {
+      "cameraState": {
+        "distance": 20,
+        "perspective": true,
+        "phi": 60,
+        "target": [
+          0,
+          0,
+          0
+        ],
+        "targetOffset": [
+          0,
+          0,
+          0
+        ],
+        "targetOrientation": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "thetaOffset": 45,
+        "fovy": 45,
+        "near": 0.5,
+        "far": 5000
+      },
+      "followMode": "follow-pose",
+      "scene": {},
+      "transforms": {},
+      "topics": {},
+      "layers": {},
+      "publish": {
+        "type": "point",
+        "poseTopic": "/move_base_simple/goal",
+        "pointTopic": "/clicked_point",
+        "poseEstimateTopic": "/initialpose",
+        "poseEstimateXDeviation": 0.5,
+        "poseEstimateYDeviation": 0.5,
+        "poseEstimateThetaDeviation": 0.26179939
+      },
+      "imageMode": {
+        "imageTopic": "/camera/stereo_sbs/compressed"
+      }
+    },
     "3D!sirius": {
       "layers": {
         "sirius-grid": {
@@ -26,15 +70,16 @@
         }
       },
       "cameraState": {
-        "distance": 20,
-        "perspective": true,
+        "perspective": false,
+        "distance": 13.268408625778328,
         "phi": 55,
-        "target": [
-          0,
-          0,
-          0
-        ],
+        "thetaOffset": 45.000000000001435,
         "targetOffset": [
+          0.3200398688757261,
+          -1.71002354687665,
+          5.594717458605901e-17
+        ],
+        "target": [
           0,
           0,
           0
@@ -45,50 +90,83 @@
           0,
           1
         ],
-        "thetaOffset": 45,
         "fovy": 45,
         "near": 0.5,
         "far": 5000
       },
       "followMode": "follow-pose",
       "followTf": "map",
-      "scene": {},
+      "scene": {
+        "labelScaleFactor": 0
+      },
       "transforms": {},
       "topics": {
         "/map": {
           "visible": true
         },
+        "/scan3": {
+          "visible": true,
+          "pointSize": 5,
+          "colorMode": "flat",
+          "flatColor": "#ff0000ff",
+          "decayTime": 0,
+          "colorField": "intensity",
+          "colorMap": "turbo"
+        },
+        "/plan": {
+          "visible": true,
+          "gradient": [
+            "#f4ff00ff",
+            "#ff0000ff"
+          ],
+          "lineWidth": 0.175
+        },
+        "/sirius_markers": {
+          "visible": true
+        },
         "/velodyne_points": {
-          "visible": true,
-          "colorField": "intensity",
-          "colorMode": "colormap",
-          "colorMap": "turbo"
+          "visible": false
         },
-        "/scan": {
-          "visible": true,
-          "colorField": "intensity",
-          "colorMode": "colormap",
-          "colorMap": "turbo"
+        "/velodyne_points_leveled": {
+          "visible": false
         },
-        "/hokuyo_scan": {
+        "/velodyne_points_viz": {
           "visible": false
         },
         "/localization/map": {
           "visible": false
         },
-        "/plan": {
+        "/local_costmap/costmap": {
+          "visible": true,
+          "colorMode": "costmap",
+          "alpha": 0.5000000000000001
+        },
+        "/global_costmap/costmap": {
+          "visible": true,
+          "colorMode": "costmap",
+          "alpha": 0.30000000000000016
+        },
+        "/local_costmap/published_footprint": {
           "visible": true
         },
-        "/local_plan": {
-          "visible": true
+        "/hokuyo_scan": {
+          "visible": true,
+          "colorField": "intensity",
+          "colorMode": "flat",
+          "colorMap": "turbo",
+          "pointSize": 5,
+          "flatColor": "#fdff00ff"
         },
-        "/sirius_markers": {
-          "visible": true
+        "/robot_description": {
+          "visible": false
+        },
+        "/plan_smoothed": {
+          "visible": false
         }
       },
       "publish": {
-        "type": "pose_estimate",
-        "poseTopic": "/sirius_visualization/disabled_pose",
+        "type": "pose",
+        "poseTopic": "/goal_pose",
         "pointTopic": "/sirius_visualization/disabled_point",
         "poseEstimateTopic": "/initialpose",
         "poseEstimateXDeviation": 0.5,
@@ -103,5 +181,10 @@
   "playbackConfig": {
     "speed": 1
   },
-  "layout": "3D!sirius"
+  "layout": {
+    "first": "Image!28498t1",
+    "second": "3D!sirius",
+    "direction": "row",
+    "splitPercentage": 32.438316400580554
+  }
 }

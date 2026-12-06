@@ -66,7 +66,7 @@
     </header>
     <div class="host-volume-output"><span>出力先</span><strong id="host-volume-device">—</strong><span id="host-volume-status" role="status">確認中…</span></div>
     <div class="host-volume-setting">
-      <input id="host-volume-slider" type="range" min="0" max="150" step="1" value="0" aria-label="音量" disabled>
+      <input id="host-volume-slider" type="range" min="0" max="200" step="1" value="0" aria-label="音量" disabled>
       <output id="host-volume-value" for="host-volume-slider">—</output>
     </div>
     <button type="button" class="hbtn" id="host-volume-mute" disabled>ミュート</button>

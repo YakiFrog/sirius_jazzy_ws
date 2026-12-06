@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, request
 
 
 DEFAULT_SINK = "@DEFAULT_AUDIO_SINK@"
-MAX_VOLUME = 150
+MAX_VOLUME = 200
 VOLUME_LINE = re.compile(r"Volume:\s+(\d+(?:\.\d+)?)\s*(\[MUTED\])?\s*")
 OUTPUT_LABEL = re.compile(r'\bnode\.description\s*=\s*"([^"\n]+)"')
 

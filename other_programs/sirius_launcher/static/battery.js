@@ -2,7 +2,7 @@
 (function(){
   if(document.getElementById('battery-toggle'))return;
   const host=document.querySelector('.top-status');if(!host)return;
-  const style=document.createElement('link');style.rel='stylesheet';style.href='/static/battery.css?v=20261126-charge-indicator';document.head.append(style);
+  const style=document.createElement('link');style.rel='stylesheet';style.href='/static/battery.css?v=20261206-dc-output';document.head.append(style);
   const toggle=document.createElement('button');toggle.id='battery-toggle';toggle.className='battery-chip';toggle.type='button';
   toggle.innerHTML='<svg viewBox="0 0 25 20" fill="none" aria-hidden="true"><rect x="1" y="4" width="20" height="12" rx="3" stroke="currentColor" stroke-width="1.5"/><path d="M24 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect id="battery-level" x="4" y="7" width="0" height="6" rx="1" fill="currentColor"/><path class="battery-charge-symbol" d="M12.5 5.3 6.9 10.9h3.7l-1 3.8 5.6-5.6h-3.7z" fill="currentColor"/></svg><span class="battery-chip-label">バッテリー</span><span class="battery-chip-reading"><b id="battery-chip-value">—</b><small id="battery-chip-runtime" hidden></small></span><span id="battery-chip-status">未取得</span>';
   const clock=document.getElementById('clock');if(clock&&clock.parentNode===host)host.insertBefore(toggle,clock);else host.append(toggle);
@@ -49,6 +49,11 @@
         <div><dt>USB-C1</dt><dd id="battery-port-usb_c1">— W</dd></div><div><dt>USB-C2</dt><dd id="battery-port-usb_c2">— W</dd></div>
         <div><dt>USB-C3</dt><dd id="battery-port-usb_c3">— W</dd></div><div><dt>USB-A1</dt><dd id="battery-port-usb_a1">— W</dd></div>
       </dl><p class="battery-detail-note" id="battery-time-note">残り時間は本体の推定値を表示します。</p>
+      <div class="battery-output-control" id="battery-dc-control" data-state="unknown">
+        <div class="battery-output-copy"><strong>シガーソケット（DC出力）</strong><span id="battery-dc-control-state">状態未確認</span></div>
+        <div class="battery-output-actions"><button type="button" id="battery-dc-on">ON</button><button type="button" id="battery-dc-off">OFF</button></div>
+        <p id="battery-dc-feedback" class="battery-output-feedback" role="status" aria-live="polite"></p>
+      </div>
       <dl class="battery-facts"><dt>最終受信</dt><dd id="battery-power-age">未取得</dd><dt>取得元</dt><dd id="battery-power-source">未取得</dd></dl>
     </section>
     <section class="battery-source-group" id="battery-driver-group">
@@ -60,9 +65,11 @@
   document.body.append(dialog);toggle.onclick=()=>{dialog.showModal();document.getElementById('battery-close').focus();};
   document.getElementById('battery-close').onclick=()=>dialog.close();dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
   const labels={waiting:'未取得',connecting:'接続待ち',invalid:'値未取得',absent:'未接続',stale:'更新停止',receiver_error:'受信エラー',connection_error:'通信待ち',auth:'ログインが必要です'};
-  let last={},busy=false,stopBusy=false,stopPending=null;
+  let last={},busy=false,stopBusy=false,stopPending=null,dcBusy=false,dcPending=null;
   document.getElementById('emergency-stop-on').onclick=()=>requestStop(true);
   document.getElementById('emergency-stop-off').onclick=()=>requestStop(false);
+  document.getElementById('battery-dc-on').onclick=()=>requestDc(true);
+  document.getElementById('battery-dc-off').onclick=()=>requestDc(false);
   window.requestElectronicStop=active=>{
     if(typeof active!=='boolean')return false;
     const button=document.getElementById(active?'emergency-stop-on':'emergency-stop-off');
@@ -85,6 +92,36 @@
   const text=(id,value)=>{document.getElementById(id).textContent=value;if(id==='emergency-stop-command-status'){const feedback=document.getElementById('drive-estop-feedback');if(feedback)feedback.textContent=value;}};
   const fmt=(v,unit,decimals=1)=>Number.isFinite(v)?v.toFixed(decimals)+' '+unit:'— '+unit;
   const watt=v=>fmt(v,'W',Number.isInteger(v)?0:1);
+  function renderDcControl(details){
+    const control=document.getElementById('battery-dc-control');if(!control)return;
+    const live=details.state==='live';
+    const output=live&&details.output_states?details.output_states.dc:null;
+    if(dcPending&&live&&output===(dcPending.active?'on':'off')){
+      text('battery-dc-feedback','実機表示：シガー出力 '+(output==='on'?'ON':'OFF')+' を確認しました');
+      dcPending=null;
+    }else if(dcPending&&Date.now()-dcPending.since>15000){
+      text('battery-dc-feedback','状態変更を確認できません。バッテリー接続を確認してください');
+      dcPending=null;
+    }
+    text('battery-dc-control-state',output==='on'?'ON':output==='off'?'OFF':live?'状態未確認':'バッテリー未接続');
+    control.dataset.state=output||'unknown';
+    document.getElementById('battery-dc-on').disabled=dcBusy||!live||output==='on';
+    document.getElementById('battery-dc-off').disabled=dcBusy||!live||output==='off';
+  }
+  async function requestDc(active){
+    if(dcBusy)return;
+    if(!confirm('シガーソケット（DC出力）を'+(active?'ON':'OFF')+'にしますか？'))return;
+    dcBusy=true;dcPending=null;text('battery-dc-feedback','送信中…');
+    renderDcControl(source(last,'details','SolixStatus'));
+    try{
+      const response=await fetch('/api/battery/dc-output',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({active}),signal:AbortSignal.timeout(12000)});
+      const result=await response.json();
+      if(!response.ok||!result.sent)throw new Error(result.error||'送信確認できません');
+      dcPending={active,since:Date.now()};
+      text('battery-dc-feedback','送信済み・実機の状態更新を待っています');
+    }catch(error){text('battery-dc-feedback','送信を確認できません：'+error.message);}
+    finally{dcBusy=false;renderDcControl(source(last,'details','SolixStatus'));poll();}
+  }
   function duration(hours,compact=false){
     if(!Number.isFinite(hours)||hours<=0||hours>=6553.5)return compact?'—':'未取得';
     const minutes=Math.round(hours*60),h=Math.floor(minutes/60),m=minutes%60;
@@ -148,7 +185,7 @@
 
   function render(data){
     const battery=source(data,'battery','BatteryState'),driver=source(data,'driver','RoboteqStatus'),details=source(data,'details','SolixStatus');
-    last={...data,driver};
+    last={...data,driver,details};
     window.siriusBatterySnapshot=last;
     window.dispatchEvent(new CustomEvent('sirius:battery-state',{detail:last}));
     renderBatteryHistory(data);
@@ -159,6 +196,7 @@
       (!primary.charging&&detailsLive&&details.time_remaining_kind==='charging'));
     const percentage=live&&Number.isFinite(primary.percentage)?Math.round(primary.percentage):null;
     renderStop(driver);
+    renderDcControl(details);
     const driverFault=driverLive&&faultFlags(driver)>0;
     let message=charging?'充電中':status(primary);
     if(primary!==driver&&driverFault)message+=' · '+status(driver);

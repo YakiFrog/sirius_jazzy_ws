@@ -1,0 +1,12 @@
+string command
+string route_id
+int32 index
+---
+bool ok
+string message
+string phase
+string route_id
+string route
+int32 current_index
+int64[] waypoint_numbers
+bool can_go_to

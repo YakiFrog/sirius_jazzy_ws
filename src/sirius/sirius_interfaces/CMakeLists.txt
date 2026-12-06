@@ -24,6 +24,7 @@ set(action_files
 rosidl_generate_interfaces(${PROJECT_NAME}
   ${msg_files}
   ${action_files}
+  "srv/WaypointRouteControl.srv"
   DEPENDENCIES std_msgs builtin_interfaces
 )
 

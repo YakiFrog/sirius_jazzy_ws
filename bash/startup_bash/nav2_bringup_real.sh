@@ -6,18 +6,31 @@ MAPS_DIR="${HOME}/sirius_jazzy_ws/maps_waypoints/maps"
 LANDMARKS_DIR="${HOME}/sirius_jazzy_ws/maps_waypoints/landmarks"
 CURRENT_MAP_STATE="${HOME}/.sirius_nav2_current_map.yaml"
 
-# 地図ファイル一覧を取得
-get_map_list() {
-    find "$MAPS_DIR" -name "*.yaml" -type f | sort
+read_previous_map() {
+    python3 - "$CURRENT_MAP_STATE" <<'PY'
+import sys
+import yaml
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as file:
+        state = yaml.safe_load(file)
+except (OSError, ValueError, yaml.YAMLError):
+    sys.exit(0)
+if isinstance(state, dict) and isinstance(state.get("current_map"), str):
+    print(state["current_map"])
+PY
 }
 
 # 地図を選択
 select_map() {
+    local -a maps
+    local previous map_name selection i previous_choice=0
+    previous=$(read_previous_map)
     echo "========================================="
     echo "  利用可能な地図一覧"
     echo "========================================="
     
-    maps=($(get_map_list))
+    mapfile -d '' -t maps < <(find "$MAPS_DIR" -name "*.yaml" -type f -print0 | sort -z)
     
     if [ ${#maps[@]} -eq 0 ]; then
         echo "エラー: $MAPS_DIR に地図ファイルが見つかりません"
@@ -25,20 +38,37 @@ select_map() {
     fi
     
     for i in "${!maps[@]}"; do
-        map_name=$(basename "${maps[$i]}" .yaml)
-        echo "  [$((i+1))] $map_name"
+        map_name=${maps[$i]#"$MAPS_DIR"/}
+        map_name=${map_name%.yaml}
+        if [[ "${maps[$i]}" == "$previous" ]]; then
+            previous_choice=$((i+1))
+        fi
+        if [[ "${maps[$i]}" != "$previous" ]]; then
+            printf '  [%d] %s\n' "$((i+1))" "$map_name"
+        elif [[ -t 1 && ${TERM:-} != dumb && ! -v NO_COLOR ]]; then
+            printf '  \033[1;36m[%d] %s  前回\033[0m\n' "$((i+1))" "$map_name"
+        else
+            printf '  [%d] %s  前回\n' "$((i+1))" "$map_name"
+        fi
     done
     
     echo "========================================="
-    echo -n "番号を入力してください (1-${#maps[@]}): "
-    read selection
+    echo -n "番号を入力してください (0: 前回、1-${#maps[@]}: 一覧): "
+    IFS= read -r selection || return 2
+    if [[ "$selection" == 0 ]]; then
+        if (( previous_choice == 0 )) || [[ ! -f "$previous" ]]; then
+            echo "前回の地図が見つかりません。一覧から選んでください。"
+            return 1
+        fi
+        selection=$previous_choice
+    fi
     
     if [[ ! "$selection" =~ ^[0-9]+$ ]] || [ "$selection" -lt 1 ] || [ "$selection" -gt ${#maps[@]} ]; then
         echo "エラー: 無効な選択です"
         return 1
     fi
     
-    selected_map="${maps[$((selection-1))]}"
+    selected_map="${maps[$((10#$selection-1))]}"
     echo "選択された地図: $(basename "$selected_map" .yaml)"
     echo ""
 }
@@ -92,13 +122,17 @@ PY
 }
 
 while : ;do
-    read -p "Press [Enter] key to start nav2 bringup..."
+    read -r -p "Press [Enter] key to start nav2 bringup..." || exit 0
     source install/setup.bash
     
     selected_map=""
     select_map
+    selection_status=$?
     
-    if [ $? -ne 0 ] || [ -z "$selected_map" ]; then
+    if [ "$selection_status" -eq 2 ]; then
+        exit 0
+    fi
+    if [ "$selection_status" -ne 0 ] || [ -z "$selected_map" ]; then
         echo "地図の選択がキャンセルされました"
         continue
     fi
@@ -106,7 +140,7 @@ while : ;do
     write_current_map_state "$selected_map"
     
     # Prompt for semantic costmap layer (default OFF)
-    read -p "セマンティックコストレイヤー(semantic_layer)を有効にしますか？ (y/N): " use_semantic
+    read -r -p "セマンティックコストレイヤー(semantic_layer)を有効にしますか？ (y/N): " use_semantic || exit 0
     use_semantic=$(echo "$use_semantic" | tr '[:upper:]' '[:lower:]')
     
     PARAMS_FILE="${HOME}/sirius_jazzy_ws/params/nav2_params.yaml"
@@ -120,7 +154,7 @@ while : ;do
     ros2 launch sirius_navigation nav2_mux.launch.py \
     use_sim_time:=False \
     wait_for_localization:=True \
-    map:=$selected_map \
+    map:="$selected_map" \
     params_file:="$PARAMS_FILE" \
     use_composition:=False
 done

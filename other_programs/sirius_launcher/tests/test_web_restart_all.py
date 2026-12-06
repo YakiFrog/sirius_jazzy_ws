@@ -72,3 +72,48 @@ def test_restart_all_route_returns_result(monkeypatch):
     assert response.status_code == 200
     assert response.get_json()['domain'] == '42'
     assert response.get_json()['restored'] == ['alpha']
+
+
+def test_bulk_restart_uses_only_confirmed_processes(monkeypatch):
+    web = importlib.import_module('web_server')
+    monkeypatch.setattr(web, 'BUTTONS', dict.fromkeys(('driver', 'nav', 'logger', 'other'), 'run'))
+    monkeypatch.setattr(web, 'launch_specs_snapshot', lambda: {
+        'driver': {'domain': '12', 'command': 'run old'},
+    })
+    monkeypatch.setattr(web, 'program_identity', {
+        'driver': [10, 1.0], 'nav': [20, 2.0], 'logger': [31, 4.0], 'other': [42, 5.0],
+    }.get)
+    calls = []
+    monkeypatch.setattr(web, 'stop_one', lambda name: (calls.append(('stop', name)) or (True, 'stopped')))
+    monkeypatch.setattr(web, 'start_one', lambda name, domain, command:
+                        (calls.append(('start', name, domain, command)) or (True, 'started')))
+    result = web.app.test_client().post('/api/programs/bulk', json={
+        'action': 'restart', 'domain': '53', 'restore': True,
+        'targets': [{'name': name, 'identity': identity} for name, identity in
+                    [('nav', [20, 2.0]), ('driver', [10, 1.0]), ('logger', [30, 3.0])]],
+    }).get_json()
+    assert calls == [
+        ('stop', 'nav'), ('stop', 'driver'),
+        ('start', 'driver', '12', 'run old'), ('start', 'nav', '53', 'run'),
+    ]
+    assert result['started'] == ['driver', 'nav']
+    assert [failure['name'] for failure in result['failed']] == ['logger']
+
+
+def test_bulk_stop_rejects_unknown_or_duplicate_targets_and_skips_replaced_process(monkeypatch):
+    web = importlib.import_module('web_server')
+    monkeypatch.setattr(web, 'BUTTONS', {'nav': 'run', 'logger': 'record'})
+    monkeypatch.setattr(web, 'program_identity', {'nav': [10, 2.0], 'logger': [20, 1.0]}.get)
+    calls = []
+    monkeypatch.setattr(web, 'stop_one', lambda name: (calls.append(name) or (True, 'stopped')))
+    client = web.app.test_client()
+    nav = {'name': 'nav', 'identity': [10, 1.0]}  # Same PID reused by another process.
+    logger = {'name': 'logger', 'identity': [20, 1.0]}
+    for targets in ([nav, nav], [logger, {'name': 'bad', 'identity': [16, 1.0]}]):
+        assert client.post('/api/programs/bulk', json={'action': 'stop', 'targets': targets}).status_code == 400
+    assert calls == []
+    response = client.post('/api/programs/bulk', json={'action': 'stop', 'targets': [nav, logger]})
+    assert response.status_code == 200
+    assert response.get_json()['stopped'] == ['logger']
+    assert [failure['name'] for failure in response.get_json()['failed']] == ['nav']
+    assert calls == ['logger']

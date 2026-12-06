@@ -1,14 +1,14 @@
 'use strict';
 async function closeTerm(n){if(!confirm('このターミナルを終了しますか？\n実行中のコマンドも終了します。'))return;await api('/api/term/close',{name:n});TERM.sessions=TERM.sessions.filter(x=>x!==n);delete TERM.offsets[n];if(TERM.active===n){TERM.active=TERM.sessions[TERM.sessions.length-1]||null;}renderTermTabs();document.getElementById('termout').textContent='';if(TERM.active)selectTerm(TERM.active);}
 // Keep program controls in the static bundle so UI updates preserve live PTYs.
-async function restartIt(n,el){if(OPS[n]||!confirm('「'+n+'」を一度停止して再起動しますか？'))return;OPS[n]='再起動中…';if(el)el.classList.add('busy');refresh();
+async function restartIt(n,el){if(BULK_BUSY||OPS[n]||!confirm('「'+n+'」を一度停止して再起動しますか？'))return;OPS[n]='再起動中…';if(el)el.classList.add('busy');refresh();
  try{await api('/api/restart',{name:n,domain:dom()});}finally{await finishOp(n,'再起動: '+n);}}
 async function toggle(n,b){if(OPS[n])return;const cur=!!(b&&b.dataset.running==='1');
  if(cur)return stopIt(n,b);
  OPS[n]='起動中…';if(b)b.classList.add('busy');refresh();
  try{const res=await api('/api/start',{name:n,domain:dom()});if(res.error){delete OPS[n];toast('起動できません: '+n+' ('+res.error+')',true);refresh();return;}await finishOp(n,'起動: '+n);}
  catch(e){delete OPS[n];toast('操作に失敗: '+n,true);refresh();}}
-async function stopIt(n,el){if(OPS[n]||!confirm('「'+n+'」を停止しますか？'))return;OPS[n]='停止中…';if(el)el.classList.add('busy');refresh();
+async function stopIt(n,el){if(BULK_BUSY||OPS[n]||!confirm('「'+n+'」を停止しますか？'))return;OPS[n]='停止中…';if(el)el.classList.add('busy');refresh();
  try{await api('/api/stop',{name:n});}finally{await finishOp(n,'停止: '+n);}}
 
 let PAGE='home', RESOURCE_DATA=null, RESOURCE_BUSY=false, REFRESH_BUSY=false;
@@ -97,19 +97,42 @@ function paintSummary(status){
   paintHomeHealth(status);paintInputWaiting(status);
   const running=Object.entries(status).filter(([name,state])=>state.running);
   document.getElementById('footer-status').textContent=running.length+' programs running';
-  const target=document.getElementById('terminal-program-list');target.replaceChildren();
-  for(const [name,state] of running){
-    const row=document.createElement('div');row.className='terminal-program-row';
-    const button=document.createElement('button');button.className='terminal-program-open';button.innerHTML=ICONS.terminal;
-    const text=document.createElement('span');text.textContent=name;button.append(text);
-    button.title=name+' のコンソール';button.onclick=()=>selectTerm('program:'+name);
-    const restart=document.createElement('button');restart.type='button';restart.className='terminal-program-restart';
-    restart.textContent='↻';restart.title=name+' を再起動';restart.setAttribute('aria-label',name+'を再起動');
-    restart.onclick=event=>{event.stopPropagation();restartIt(name,restart);};
-    row.append(button,restart);target.append(row);
-  }
+  renderTerminalPrograms(running);
   if(window.syncProgramTerminals)syncProgramTerminals(status);
-  if(!running.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='稼働中のプログラムはありません';target.append(empty);}
+  paintTerminalProgramSelection();
+}
+function renderTerminalPrograms(entries){
+  const groups=activeProgramGroups(entries);
+  const target=document.getElementById('terminal-program-list');
+  const signature=JSON.stringify(groups.map(group=>[group.name,group.entries.map(([name,state])=>[name,state.input_waiting])]));
+  if(target._groupSignature===signature)return;
+  target._groupSignature=signature;
+  target.replaceChildren();
+  for(const [index,group] of groups.entries()){
+    const section=programGroupSection(group,collapsedTerminalGroups,'terminal-program-group-'+index);
+    for(const [name,state] of group.entries){
+      const row=document.createElement('div');row.className='terminal-program-row';
+      const button=document.createElement('button');button.type='button';button.className='terminal-program-open';button.dataset.terminalProgram=name;button.innerHTML=ICONS.terminal;
+      const text=document.createElement('span');text.textContent=name;button.append(text);
+      if(state.input_waiting){const waiting=document.createElement('small');waiting.className='terminal-program-wait';waiting.textContent='入力待ち';button.append(waiting);}
+      button.title=name+' のコンソール';button.onclick=()=>selectTerm('program:'+name);
+      const restart=document.createElement('button');restart.type='button';restart.className='terminal-program-restart';
+      restart.textContent='↻';restart.title=name+' を再起動';restart.setAttribute('aria-label',name+'を再起動');
+      restart.onclick=()=>restartIt(name,restart);
+      row.append(button,restart);section.lastElementChild.append(row);
+    }
+    target.append(section);
+  }
+  if(!groups.length){const empty=document.createElement('p');empty.className='empty';empty.textContent='稼働中のプログラムはありません';target.append(empty);}
+}
+function paintTerminalProgramSelection(){
+  for(const button of document.querySelectorAll('#terminal-program-list [data-terminal-program]')){
+    const name=button.dataset.terminalProgram;
+    button.setAttribute('aria-current',String(TERM.active==='program:'+name));
+    const restart=button.nextElementSibling;
+    restart.disabled=BULK_BUSY||!!OPS[name];
+    restart.classList.toggle('busy',!!OPS[name]);
+  }
 }
 async function refresh(){
   if(REFRESH_BUSY||!DATA)return;REFRESH_BUSY=true;
@@ -357,4 +380,4 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelec
 initConsole();
 
 // Battery telemetry remains visible on every console page.
-(function(){const script=document.createElement('script');script.src='/static/battery.js?v=20261128-estop-freshness';document.body.append(script);})();
+(function(){const script=document.createElement('script');script.src='/static/battery.js?v=20261206-dc-output';document.body.append(script);})();

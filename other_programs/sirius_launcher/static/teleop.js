@@ -8,6 +8,7 @@ function drivePaint(state){
   const panel=document.getElementById('drive-panel');if(!panel)return;
   panel.classList.toggle('driving',active);
   document.getElementById('header-teleop').classList.toggle('driving',active);
+  TERMINAL_DRIVE_BUTTON.textContent=active?'テレオペ ON':'テレオペ';
   document.getElementById('drive-mode').textContent=active?'キー操作 ON':'操作 OFF';
   const routeChoice=document.getElementById('drive-route-mode');
   const changingRoute=!s.enabled&&s.route_mode&&s.route_mode!==routeChoice.value;
@@ -112,28 +113,58 @@ const DRIVE_DRAWER=document.createElement('aside');
 DRIVE_DRAWER.id='drive-drawer';DRIVE_DRAWER.hidden=true;
 DRIVE_DRAWER.setAttribute('role','dialog');DRIVE_DRAWER.setAttribute('aria-label','テレオペ');
 document.body.append(DRIVE_DRAWER);
-const TERMINAL_DRIVE_SLOT=document.createElement('aside');TERMINAL_DRIVE_SLOT.className='terminal-drive-slot';TERMINAL_DRIVE_SLOT.hidden=true;TERMINAL_DRIVE_SLOT.setAttribute('aria-label','ターミナルのテレオペ');document.querySelector('.terminal-layout').append(TERMINAL_DRIVE_SLOT);
+const TERMINAL_LAYOUT=document.querySelector('.terminal-layout');
+const TERMINAL_DRIVE_SLOT=document.createElement('aside');TERMINAL_DRIVE_SLOT.id='terminal-drive-slot';TERMINAL_DRIVE_SLOT.className='terminal-drive-slot';TERMINAL_DRIVE_SLOT.hidden=true;TERMINAL_DRIVE_SLOT.setAttribute('aria-label','ターミナルのテレオペ');TERMINAL_LAYOUT.append(TERMINAL_DRIVE_SLOT);
+const TERMINAL_DRIVE_BUTTON=document.createElement('button');
+TERMINAL_DRIVE_BUTTON.type='button';TERMINAL_DRIVE_BUTTON.className='ttab terminal-teleop-toggle';
+TERMINAL_DRIVE_BUTTON.textContent='テレオペ';
+TERMINAL_DRIVE_BUTTON.setAttribute('aria-expanded','false');
+TERMINAL_DRIVE_BUTTON.setAttribute('aria-controls',TERMINAL_DRIVE_SLOT.id);
+TERMINAL_DRIVE_BUTTON.onclick=()=>toggleTeleop();
+document.getElementById('termtabs').append(TERMINAL_DRIVE_BUTTON);
 const driveAppbar=document.querySelector('.appbar');
 function driveDrawerPosition(){DRIVE_DRAWER.style.setProperty('--drive-top',Math.max(12,driveAppbar.getBoundingClientRect().bottom+12)+'px');}
 new ResizeObserver(driveDrawerPosition).observe(driveAppbar);
 window.addEventListener('resize',driveDrawerPosition);
 let driveReturnFocus=null;
+function showTerminalDrive(open){
+  TERMINAL_DRIVE_SLOT.hidden=!open;
+  TERMINAL_LAYOUT.classList.toggle('terminal-teleop-open',open);
+  TERMINAL_DRIVE_BUTTON.setAttribute('aria-expanded',String(open));
+  const header=document.getElementById('header-teleop');
+  header.setAttribute('aria-expanded',String(open));
+  header.title=(open?'テレオペを閉じる':'テレオペを開く')+'（Alt+T / Mac: Option+T）';
+}
 function teleopPageChanged(page){
   driveDisable();
   const header=document.getElementById('header-teleop');
-  if(window.isPageVisible?isPageVisible('terminal'):page==='terminal'){
-    DRIVE_DRAWER.hidden=true;TERMINAL_DRIVE_SLOT.hidden=false;TERMINAL_DRIVE_SLOT.append(DRIVE_PANEL);
+  const terminalVisible=window.isPageVisible?isPageVisible('terminal'):page==='terminal';
+  if(terminalVisible){
+    DRIVE_DRAWER.hidden=true;
+    if(DRIVE_PANEL.parentElement!==TERMINAL_DRIVE_SLOT){
+      TERMINAL_DRIVE_SLOT.append(DRIVE_PANEL);
+      showTerminalDrive(false);
+    }
     document.getElementById('viz-layout').classList.add('drive-undocked');document.getElementById('drive-close').hidden=true;
-    header.setAttribute('aria-expanded','true');header.title='テレオペにフォーカス（Alt+T / Mac: Option+T）';
   }else if(DRIVE_PANEL.parentElement===TERMINAL_DRIVE_SLOT){
-    TERMINAL_DRIVE_SLOT.hidden=true;DRIVE_ANCHOR.after(DRIVE_PANEL);document.getElementById('viz-layout').classList.remove('drive-undocked');
-    header.setAttribute('aria-expanded','false');header.title='テレオペを開く（Alt+T / Mac: Option+T）';
+    showTerminalDrive(false);DRIVE_ANCHOR.after(DRIVE_PANEL);document.getElementById('viz-layout').classList.remove('drive-undocked');
   }
-  DRIVE.visible=(window.isPageVisible?(isPageVisible('terminal')||isPageVisible('visualization')):(page==='terminal'||page==='visualization'))||!DRIVE_DRAWER.hidden;
+  DRIVE.visible=terminalVisible?!TERMINAL_DRIVE_SLOT.hidden:
+    (window.isPageVisible?isPageVisible('visualization'):page==='visualization')||!DRIVE_DRAWER.hidden;
   if(DRIVE.visible)drivePoll();
 }
 function toggleTeleop(force){
-  if(window.isPageVisible?isPageVisible('terminal'):document.body.dataset.page==='terminal'){DRIVE_PANEL.focus({preventScroll:true});return;}
+  if(window.isPageVisible?isPageVisible('terminal'):document.body.dataset.page==='terminal'){
+    const open=typeof force==='boolean'?force:TERMINAL_DRIVE_SLOT.hidden;
+    if(open===TERMINAL_DRIVE_SLOT.hidden){
+      if(!open)driveDisable();
+      showTerminalDrive(open);DRIVE.visible=open;
+      if(open)drivePoll();
+    }
+    if(open)DRIVE_PANEL.focus({preventScroll:true});
+    else TERMINAL_DRIVE_BUTTON.focus({preventScroll:true});
+    return;
+  }
   const open=typeof force==='boolean'?force:DRIVE_DRAWER.hidden;
   if(open===!DRIVE_DRAWER.hidden){if(open)DRIVE_PANEL.focus({preventScroll:true});return;}
   driveDisable();

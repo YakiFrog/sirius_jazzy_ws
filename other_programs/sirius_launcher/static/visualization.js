@@ -10,6 +10,7 @@ const VIZ_KEYS={
   workspace:'sirius-viz-workspace-initialized-v1'
 };
 const VIZ_REFRESH_DEFAULT_MINUTES=60;
+const VIZ_DEFAULT_LAYOUT_VERSION='navigation-low-bandwidth-20261206-goal-plan';
 const VIZ_REFRESH_OPTIONS=[0,30,60,180,360];
 const VIZ_DATA_KEYS={mobileAuto:'sirius-viz-mobile-auto',pauseAway:'sirius-viz-pause-away'};
 const VIZ={inited:false,initPromise:null,workspaceReady:false,workspacePromise:null,frameLoaded:false,loading:false,frameState:'idle',bridgeState:'idle',defaults:null,settings:null,ws:null,loadTimer:null,probeTimer:null,refreshTimer:null,loadToken:0,pendingLayoutInit:false,pendingLayoutApply:false,lastProbe:0,configError:'',layouts:[]};
@@ -291,6 +292,9 @@ function ensureVizWorkspace(){
   });
   return VIZ.workspacePromise;
 }
+function vizLayoutInitializationVersion(){
+  return VIZ.settings.layout_id==='default'?VIZ_DEFAULT_LAYOUT_VERSION:'1';
+}
 function buildVizUrl(){
   const viewer=vizViewerUrl(VIZ.settings.viewer);
   const bridge=vizBridgeUrl(VIZ.settings.bridge);
@@ -300,7 +304,7 @@ function buildVizUrl(){
     viewer.searchParams.set('ds','foxglove-websocket');
     viewer.searchParams.set('ds.url',bridge);
   }
-  const firstLayout=vizGet(VIZ_KEYS.layout)!=='1';
+  const firstLayout=vizGet(VIZ_KEYS.layout)!==vizLayoutInitializationVersion();
   VIZ.pendingLayoutInit=!!(firstLayout&&VIZ.settings.layout_url);
   if(VIZ.pendingLayoutInit||VIZ.pendingLayoutApply){
     const layoutUrl=new URL(VIZ.settings.layout_url);
@@ -342,7 +346,7 @@ function handleVizFrameLoad(token){
   if(wrap){wrap.classList.remove('failed');wrap.classList.add('loaded');}
   setVizFrameState('読み込み完了','ready');
   if(VIZ.pendingLayoutInit){
-    vizSet(VIZ_KEYS.layout,'1');
+    vizSet(VIZ_KEYS.layout,vizLayoutInitializationVersion());
     VIZ.pendingLayoutInit=false;
   }
   VIZ.pendingLayoutApply=false;

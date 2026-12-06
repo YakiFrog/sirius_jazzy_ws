@@ -29,14 +29,124 @@
    <section class="face-section face-expressions-section"><h3>表情・表示モード</h3><div id="face-expressions" class="face-expression-grid"></div><p class="face-panel-note">故障は表示演出です。「痛がる」は一時的な反応です。バッテリー表示はFace側の受信データを使い、未受信時は既定値になる場合があります。</p></section>
    <section class="face-section face-action-section"><h3>行動指示</h3><div class="face-action-mode" role="group" aria-label="行動指示の方式"><button type="button" data-action-mode="llm" aria-pressed="true">LLM経由</button><button type="button" data-action-mode="nav" aria-pressed="false">LLMなし（直接）</button></div><form class="face-action-form" id="face-action-form"><input id="face-action-text" maxlength="200" placeholder="例：前に進んで / 左を向いて / 座標(4,2)にいって" aria-label="行動指示"><button type="button" id="face-action-mic" aria-label="音声入力" aria-pressed="false" title="音声入力"><svg class="face-mic-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></svg><svg class="face-mic-stop" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button><button type="submit" id="face-action-send">送信</button></form><p class="face-action-feedback" id="face-voice-feedback" role="status"></p><div class="face-action-presets" id="face-action-presets"></div><p class="face-action-feedback" id="face-action-feedback" role="status" aria-live="polite"></p><p class="face-panel-note" id="face-action-note">LLM経由：自由な文章をLLMが解釈して行動します。</p></section>
    <section class="face-section face-gaze-section"><h3>視線</h3><div class="face-gaze-grid" id="face-gaze"></div></section>
-   <section class="face-section face-message-section"><h3>字幕・読み上げ</h3><textarea id="face-message" aria-label="字幕・読み上げ" maxlength="140" rows="2" placeholder="伝えたい短いメッセージ（140文字まで）"></textarea><div class="face-text-actions"><button type="button" id="face-subtitle">字幕を3秒表示</button><button type="button" id="face-speak">読み上げ</button><button type="button" id="face-clear-text">字幕を消す</button></div></section>
+   <section class="face-section face-message-section"><h3>字幕・読み上げ</h3><textarea id="face-message" aria-label="字幕・読み上げ" maxlength="140" rows="2" placeholder="伝えたい短いメッセージ（140文字まで）"></textarea><div class="face-voice-controls"><div class="face-voice-row face-voice-model-row"><label for="face-voice-model">モデル</label><select id="face-voice-model" aria-label="音声モデル"></select></div><div class="face-voice-row"><label for="face-voice-speed">速度</label><input type="range" id="face-voice-speed" min="0.5" max="2" step="0.05" value="1.05" aria-label="速度"><output id="face-voice-speed-value" for="face-voice-speed">1.05x</output></div><div class="face-voice-row"><label for="face-voice-pitch">ピッチ</label><input type="range" id="face-voice-pitch" min="-0.15" max="0.15" step="0.01" value="0" aria-label="ピッチ"><output id="face-voice-pitch-value" for="face-voice-pitch">0.00</output></div><div class="face-voice-row"><label for="face-voice-intonation">抑揚</label><input type="range" id="face-voice-intonation" min="0" max="2" step="0.05" value="1.3" aria-label="抑揚"><output id="face-voice-intonation-value" for="face-voice-intonation">1.30</output></div><div class="face-voice-row"><label for="face-voice-volume">音量</label><input type="range" id="face-voice-volume" min="0" max="2" step="0.05" value="1" aria-label="音量"><output id="face-voice-volume-value" for="face-voice-volume">1.00</output></div><div class="face-voice-actions"><button type="button" id="face-voice-reset">デフォルト</button><button type="button" id="face-speech-preview">▶ 試し読み</button></div></div><div class="face-text-actions"><button type="button" id="face-subtitle">字幕を3秒表示</button><button type="button" id="face-speak">読み上げ</button><button type="button" id="face-clear-text">字幕を消す</button></div><p class="face-panel-note">Shift + Enter：SiriusFaceで読み上げ ／ Ctrl/Cmd + Enter：この端末で試し読み</p><div class="face-speech-preset-head"><h4>よく使うセリフ</h4><button type="button" id="face-speech-save">現在のセリフを登録</button></div><div id="face-speech-presets" class="face-speech-presets" aria-live="polite"></div><p id="face-speech-preset-feedback" class="face-preset-feedback" role="status"></p><p class="face-panel-note">一覧の▶は、保存した音声設定でSiriusFaceから読み上げます。</p></section>
    <p class="face-feedback" id="face-feedback" role="status" aria-live="polite"></p><p class="face-panel-note">操作したときだけ、表情・視線・字幕を変更します。読み上げは現在の音声に割り込みます。</p>
    </div>`;
   document.body.append(dialog);
   const $=id=>document.getElementById(id);let state=null,busy=false,polling=false,lastPoll=0,actionMode='llm';
   let speechPresets=[],speechPresetBusy=false;
   let voiceInput=null,voiceStartTimer;
-  try{actionMode=localStorage.getItem('sirius-face-action-mode')==='nav'?'nav':'llm';}catch(error){}
+  const voiceDefaults={style_id:54,speed:1.05,pitch:0,intonation:1.3,volume:1};
+  const voiceRanges={speed:[.5,2],pitch:[-.15,.15],intonation:[0,2],volume:[0,2]};
+  let voiceModels=[];
+  function normalizeClientVoice(value){
+   const source=value&&typeof value==='object'?value:{};
+   const result={...voiceDefaults};
+   const styleId=Number(source.style_id??source.styleId);
+   if(Number.isInteger(styleId)&&styleId>=0&&styleId<=1000000)result.style_id=styleId;
+   for(const key of Object.keys(voiceRanges)){
+    const number=Number(source[key]);
+    if(Number.isFinite(number))result[key]=Math.min(voiceRanges[key][1],Math.max(voiceRanges[key][0],number));
+   }
+   return result;
+  }
+  let speechVoice=normalizeClientVoice(voiceDefaults);
+  try{const saved=JSON.parse(localStorage.getItem('sirius-face-speech-voice')||'null');if(saved)speechVoice=normalizeClientVoice(saved);}catch(error){}
+  const voiceInputs={speed:$('face-voice-speed'),pitch:$('face-voice-pitch'),intonation:$('face-voice-intonation'),volume:$('face-voice-volume')};
+  const voiceOutputs={speed:$('face-voice-speed-value'),pitch:$('face-voice-pitch-value'),intonation:$('face-voice-intonation-value'),volume:$('face-voice-volume-value')};
+  const voiceModelSelect=$('face-voice-model');
+  function voiceModelLabel(model){return model.speaker+'（'+model.style+'）';}
+  function renderVoiceModels(){
+   if(!voiceModelSelect)return;
+   voiceModelSelect.replaceChildren();
+   if(!voiceModels.length){
+    const option=document.createElement('option');option.value='';option.textContent='モデル一覧を取得できません';voiceModelSelect.append(option);voiceModelSelect.disabled=true;return;
+   }
+   const groups=new Map();
+   for(const model of voiceModels){
+    if(!groups.has(model.speaker))groups.set(model.speaker,[]);
+    groups.get(model.speaker).push(model);
+   }
+   for(const[speaker,models]of groups){
+    const group=document.createElement('optgroup');group.label=speaker;
+    for(const model of models){const option=document.createElement('option');option.value=String(model.style_id);option.textContent=voiceModelLabel(model);option.title=voiceModelLabel(model);group.append(option);}
+    voiceModelSelect.append(group);
+   }
+   if(!voiceModels.some(model=>model.style_id===speechVoice.style_id)){
+    const fallback=voiceModels.find(model=>model.style_id===voiceDefaults.style_id)||voiceModels[0];
+    if(fallback)speechVoice.style_id=fallback.style_id;
+   }
+   voiceModelSelect.disabled=false;
+  }
+  async function loadVoiceModels(){
+   try{
+    const response=await fetch('/api/face/voice-models',{cache:'no-store',signal:AbortSignal.timeout(10000)});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||'音声モデル一覧を取得できません');
+    voiceModels=Array.isArray(data.models)?data.models:[];
+    renderVoiceModels();
+    paintVoice();
+   }catch(error){
+    voiceModels=[];
+    renderVoiceModels();
+    if(!(error.name==='AbortError'))message(error.message||'音声モデル一覧を取得できません',true);
+   }
+  }
+  function paintVoice(){
+   for(const key of Object.keys(voiceRanges)){
+    if(voiceInputs[key])voiceInputs[key].value=String(speechVoice[key]);
+    if(voiceOutputs[key])voiceOutputs[key].textContent=(key==='speed'?speechVoice[key].toFixed(2)+'x':speechVoice[key].toFixed(2));
+   }
+   if(voiceModelSelect&&voiceModels.some(model=>model.style_id===speechVoice.style_id))voiceModelSelect.value=String(speechVoice.style_id);
+  }
+  function setVoice(value,persist=true){
+   speechVoice=normalizeClientVoice(value);
+   paintVoice();
+   if(persist){try{localStorage.setItem('sirius-face-speech-voice',JSON.stringify(speechVoice));}catch(error){}}
+  }
+  for(const key of Object.keys(voiceRanges)){
+   if(voiceInputs[key])voiceInputs[key].oninput=()=>{
+    speechVoice[key]=Number(voiceInputs[key].value);
+    setVoice(speechVoice);
+   };
+  }
+  if(voiceModelSelect)voiceModelSelect.onchange=()=>{
+   speechVoice.style_id=Number(voiceModelSelect.value);
+   setVoice(speechVoice);
+  };
+  if($('face-voice-reset'))$('face-voice-reset').onclick=()=>setVoice(voiceDefaults);
+  paintVoice();
+  let previewAudio=null,previewUrl=null;
+  async function localPreview(text,voice=speechVoice){
+   const value=String(text||'').trim();
+   if(!value){message('メッセージを入力してください',true);return false;}
+   const previewVoice=normalizeClientVoice(voice);
+   try{
+    const response=await fetch('/api/face/preview-audio',{
+     method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({text:value,voice:previewVoice}),
+     signal:AbortSignal.timeout(30000)
+    });
+    if(!response.ok){
+     let detail='';
+     try{const data=await response.json();detail=data.error||'';}catch(error){}
+     throw Error(detail||'音声プレビューを生成できません');
+    }
+    const blob=await response.blob();
+    if(previewAudio)previewAudio.pause();
+    if(previewUrl)URL.revokeObjectURL(previewUrl);
+    previewUrl=URL.createObjectURL(blob);
+    previewAudio=new Audio(previewUrl);
+    previewAudio.onerror=()=>message('この端末で音声を再生できません',true);
+    await previewAudio.play();
+    message('この端末で試し読みしています');
+    return true;
+   }catch(error){
+    message(error.message||'この端末で試し読みできません',true);
+    return false;
+   }
+  }
+  function previewCurrent(){return localPreview($('face-message').value);}
   function initCollapse(section,key,title){
    if(!section||section.dataset.collapsible==='1')return;
    section.dataset.collapsible='1';section.dataset.widgetKey=key;
@@ -120,7 +230,7 @@
    for(const preset of speechPresets){
     const row=document.createElement('div');row.className='face-speech-preset';
     const label=document.createElement('span');label.className='face-speech-preset-text';label.tabIndex=0;label.title=preset.text;label.setAttribute('aria-label',preset.text);const labelText=document.createElement('span');labelText.textContent=preset.text;label.append(labelText);
-    const play=document.createElement('button');play.type='button';play.className='face-speech-preset-play';play.textContent='▶';play.title='このセリフを読み上げ';play.setAttribute('aria-label','「'+preset.text+'」を読み上げ');play.onclick=()=>{$('face-message').value=preset.text;paintSpeechPresetSave();textAction('speak');};
+    const play=document.createElement('button');play.type='button';play.className='face-speech-preset-play';play.textContent='▶';play.title='SiriusFaceで読み上げ';play.setAttribute('aria-label','「'+preset.text+'」をSiriusFaceで読み上げ');play.onclick=()=>{const voice=normalizeClientVoice(preset.voice);setVoice(voice);$('face-message').value=preset.text;paintSpeechPresetSave();if(!state?.connected||!state?.speech_ready){speechPresetFeedback('SiriusFaceの音声APIに接続していません',true);return;}send('speak',{text:preset.text,voice},'SiriusFaceで読み上げています');};
     const edit=document.createElement('button');edit.type='button';edit.className='face-speech-preset-edit-button';edit.textContent='✎';edit.title='このセリフを編集';edit.setAttribute('aria-label','「'+preset.text+'」を編集');edit.onclick=()=>beginSpeechPresetEdit(preset,row);
     const remove=document.createElement('button');remove.type='button';remove.className='face-speech-preset-remove';remove.textContent='×';remove.title='このセリフプリセットを削除';remove.setAttribute('aria-label','「'+preset.text+'」を削除');remove.onclick=()=>deleteSpeechPreset(preset);
     row.append(label,play,edit,remove);list.append(row);
@@ -133,12 +243,13 @@
   async function saveSpeechPreset(){
    if(speechPresetBusy)return;const text=$('face-message').value.trim();if(!text){speechPresetFeedback('保存するセリフを入力してください',true);$('face-message').focus();return;}
    speechPresetBusy=true;paintSpeechPresetSave();speechPresetFeedback('保存中…');
-   try{const response=await fetch('/api/face/speech-presets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを保存できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを保存しました');}
+   try{const response=await fetch('/api/face/speech-presets',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,voice:speechVoice}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを保存できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを保存しました');}
    catch(error){speechPresetFeedback(error.message,true);}
    finally{speechPresetBusy=false;paintSpeechPresetSave();}
   }
   function beginSpeechPresetEdit(preset,row){
    if(speechPresetBusy)return;
+   setVoice(normalizeClientVoice(preset.voice));
    row.classList.add('editing');row.replaceChildren();
    const form=document.createElement('form');form.className='face-speech-preset-editor';
    const input=document.createElement('input');input.type='text';input.maxLength=140;input.value=preset.text;input.setAttribute('aria-label','セリフを編集');
@@ -148,7 +259,7 @@
    form.onsubmit=async event=>{
     event.preventDefault();if(speechPresetBusy)return;const text=input.value.trim();if(!text){speechPresetFeedback('セリフを入力してください',true);input.focus();return;}
     speechPresetBusy=true;speechPresetFeedback('保存中…');save.disabled=cancel.disabled=true;
-    try{const response=await fetch('/api/face/speech-presets/'+encodeURIComponent(preset.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを更新できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを更新しました');}
+    try{const response=await fetch('/api/face/speech-presets/'+encodeURIComponent(preset.id),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({text,voice:speechVoice}),signal:AbortSignal.timeout(8000)});const data=await response.json();if(!response.ok)throw Error(data.error||'セリフプリセットを更新できません');speechPresets=Array.isArray(data.presets)?data.presets:[];renderSpeechPresets();speechPresetFeedback('セリフプリセットを更新しました');}
     catch(error){speechPresetFeedback(error.message,true);save.disabled=cancel.disabled=false;input.focus();}
     finally{speechPresetBusy=false;paintSpeechPresetSave();}
    };
@@ -287,11 +398,12 @@
   async function send(action,extra={},successMessage=null,onError=null){
    if(busy)return false;
    if(['focus','focus_launcher'].includes(action)&&typeof DRIVE!=='undefined'&&DRIVE.enabled)driveDisable();
-   const pending={launch:'起動中…',stop:'停止中…',restart:'再起動中…'}[action];
-   const feedback=pending?'face-power-feedback':'face-feedback';
-   busy=true;message(pending||'送信中…',false,feedback);paint();
-   try{
-    const response=await fetch('/api/face/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(pending?16000:8000)});
+    const pending={launch:'起動中…',stop:'停止中…',restart:'再起動中…'}[action];
+    const feedback=pending?'face-power-feedback':'face-feedback';
+    const timeout=action==='speak'?30000:pending?16000:8000;
+    busy=true;message(pending||'送信中…',false,feedback);paint();
+    try{
+     const response=await fetch('/api/face/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...extra}),signal:AbortSignal.timeout(timeout)});
     const result=await response.json();
     if(!response.ok||result.error)throw Error(result.error==='auth'?'Launcherへのログインが必要です':result.error||'操作できませんでした');
     const done=result.already_running?'顔はすでに起動しています':result.stopped?'顔を停止しました':
@@ -310,8 +422,27 @@
   screenButton.onclick=()=>send('focus');$('face-launcher-focus').onclick=()=>send('focus_launcher');$('face-launch').onclick=()=>send('launch');$('face-focus').onclick=()=>send('focus');$('face-refresh').onclick=()=>poll(true);
   $('face-stop').onclick=()=>{if(confirm('SiriusFaceを停止しますか？'))send('stop');};
   $('face-restart').onclick=()=>{if(confirm('SiriusFaceを再起動しますか？'))send('restart');};
-  const textAction=action=>{const text=$('face-message').value.trim();if(!text){message('メッセージを入力してください',true);$('face-message').focus();return;}if(action==='speak'&&/[\[\]]/.test(text)){message('読み上げには制御タグを使えません',true);return;}send(action,{text});};
+  const textAction=action=>{const text=$('face-message').value.trim();if(!text){message('メッセージを入力してください',true);$('face-message').focus();return;}if(action==='speak'&&/[\[\]]/.test(text)){message('読み上げには制御タグを使えません',true);return;}const extra={text};if(action==='speak')extra.voice=speechVoice;send(action,extra);};
   $('face-subtitle').onclick=()=>textAction('subtitle');$('face-speak').onclick=()=>textAction('speak');$('face-clear-text').onclick=()=>send('clear_text');
+  $('face-speech-preview').onclick=()=>previewCurrent();
+  $('face-speech-save').onclick=()=>saveSpeechPreset();
+  $('face-message').addEventListener('input',paintSpeechPresetSave);
+  $('face-message').addEventListener('keydown',event=>{
+   if(event.key!=='Enter'||event.isComposing||event.keyCode===229)return;
+   if(event.ctrlKey||event.metaKey){
+    event.preventDefault();
+    if(!event.repeat)previewCurrent();
+    return;
+   }
+   if(!event.shiftKey)return;
+   event.preventDefault();
+   if(event.repeat)return;
+   if(!state?.connected||!state?.speech_ready){message('SiriusFaceの音声APIに接続していません',true);return;}
+   textAction('speak');
+  });
+  paintSpeechPresetSave();
+  loadVoiceModels();
+  loadSpeechPresets();
   for(const[key,label,instruction]of ACTION_PRESETS){const b=document.createElement('button');b.type='button';b.className='face-action-preset';b.dataset.actionPreset=key;b.textContent=label;b.title=instruction;b.onclick=()=>sendInstruction(actionMode,instruction);$('face-action-presets').append(b);}
   for(const b of document.querySelectorAll('[data-action-mode]'))b.onclick=()=>setActionMode(b.dataset.actionMode);
   $('face-action-mic').onclick=toggleVoiceInput;

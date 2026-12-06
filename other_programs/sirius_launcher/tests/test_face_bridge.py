@@ -1,3 +1,5 @@
+import json
+import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,6 +43,20 @@ def test_preview_returns_no_store_jpeg_and_handles_absent_window(bridge, monkeyp
     response=client(bridge).get('/api/face/preview')
     assert response.status_code==200 and response.mimetype=='image/jpeg'
     assert response.headers['Cache-Control']=='no-store'
+
+
+def test_subtitle_reads_current_face_process_only(bridge, tmp_path, monkeypatch):
+    monkeypatch.setenv('XDG_RUNTIME_DIR', str(tmp_path))
+    path = tmp_path/'sirius-face-subtitle.json'
+    accessible = client(bridge)
+    assert accessible.get('/api/face/subtitle').json == {'text': ''}
+    path.write_text(json.dumps({'pid': os.getpid(), 'text': '少し待つのだ。'}))
+    assert client(bridge, False).get('/api/face/subtitle').status_code == 401
+    response = accessible.get('/api/face/subtitle')
+    assert response.json == {'text': '少し待つのだ。'}
+    assert response.headers['Cache-Control'] == 'no-store'
+    path.write_text(json.dumps({'pid': 2**50, 'text': '古い字幕'}))
+    assert accessible.get('/api/face/subtitle').json == {'text': ''}
 
 
 def test_preview_scoped_window_cache_and_invalid_capture(bridge, monkeypatch):

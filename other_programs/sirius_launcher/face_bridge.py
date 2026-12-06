@@ -1,8 +1,11 @@
 """Launcher integration for the user's desktop SiriusFace shortcut."""
 import configparser
+import hashlib
 import json
+import math
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
@@ -23,6 +26,11 @@ EXPRESSIONS = {'normal', 'happy', 'angry', 'sad', 'surprised', 'cat', 'wink', 'p
                'sleeping', 'battery', 'failure', 'hurt'}
 SPEECH_LIMIT = 140
 SPEECH_PRESET_LIMIT = 50
+VOICE_DEFAULT_STYLE_ID = 54
+VOICE_DEFAULTS = {'style_id': VOICE_DEFAULT_STYLE_ID, 'speed': 1.05,
+                  'pitch': 0.0, 'intonation': 1.3, 'volume': 1.0}
+VOICE_RANGES = {'speed': (0.5, 2.0), 'pitch': (-0.15, 0.15),
+                'intonation': (0.0, 2.0), 'volume': (0.0, 2.0)}
 GAZE = {'center': (.5, .5), 'left': (.15, .5), 'right': (.85, .5),
         'up': (.5, .15), 'down': (.5, .85)}
 
@@ -46,12 +54,37 @@ class FaceBridge:
         self.preview_at = 0
 
         self.speech_lock = threading.Lock()
+        self.speech_audio_dir = self.home/'.config/sirius/face_speech_audio'
         self.speech_presets_path = Path(
             os.environ.get('SIRIUS_FACE_SPEECH_PRESETS')
             or self.home/'.config/sirius/face_speech_presets.json')
         self.speech_settings_path = Path(
             os.environ.get('SIRIUS_FACE_SPEECH_SETTINGS')
             or self.home/'.config/sirius/face_speech_settings.json')
+
+    @staticmethod
+    def normalize_voice(value=None):
+        source = value if isinstance(value, dict) else {}
+        voice = {}
+        m = re.fullmatch(r'[+]?\d+', str(source.get('style_id', VOICE_DEFAULT_STYLE_ID)).strip())
+        if m is None:
+            raise ValueError('モデルを一覧から選んでください')
+        style_id = int(m.group(0))
+        if not 0 <= style_id <= 1000000:
+            raise ValueError('モデルが不正です')
+        voice['style_id'] = style_id
+        for key, default in VOICE_DEFAULTS.items():
+            if key == 'style_id':
+                continue
+            try:
+                number = float(source.get(key, default))
+            except (TypeError, ValueError):
+                raise ValueError(f'{key}の音声設定が不正です')
+            low, high = VOICE_RANGES[key]
+            if not math.isfinite(number) or not low <= number <= high:
+                raise ValueError(f'{key}は{low}〜{high}で指定してください')
+            voice[key] = round(number, 3)
+        return voice
 
     @staticmethod
     def speech_text(value):
@@ -87,7 +120,11 @@ class FaceBridge:
             preset_id = row.get('id')
             if not isinstance(preset_id, str) or not preset_id.strip():
                 preset_id = uuid4().hex
-            presets.append({'id': preset_id, 'text': text})
+            try:
+                voice = self.normalize_voice(row.get('voice'))
+            except ValueError:
+                voice = dict(VOICE_DEFAULTS)
+            presets.append({'id': preset_id, 'text': text, 'voice': voice})
             texts.add(text)
             if len(presets) >= SPEECH_PRESET_LIMIT:
                 break
@@ -96,7 +133,7 @@ class FaceBridge:
     def _write_speech_presets(self, presets):
         path = self.speech_presets_path
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        payload = json.dumps({'version': 1, 'presets': presets}, ensure_ascii=False, indent=2) + '\n'
+        payload = json.dumps({'version': 2, 'presets': presets}, ensure_ascii=False, indent=2) + '\n'
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent,
                                          prefix='.face-speech-', delete=False) as stream:
             temporary = Path(stream.name)
@@ -148,19 +185,24 @@ class FaceBridge:
         return {'enabled': data['enabled']}
 
 
-    def add_speech_preset(self, text):
+    def add_speech_preset(self, text, voice=None):
         text = self.speech_text(text)
+        voice = self.normalize_voice(voice)
         with self.speech_lock:
             presets = self._read_speech_presets()
             if any(item['text'] == text for item in presets):
                 return presets
             if len(presets) >= SPEECH_PRESET_LIMIT:
                 raise ValueError(f'セリフプリセットは{SPEECH_PRESET_LIMIT}件までです')
-            presets.insert(0, {'id': uuid4().hex, 'text': text})
+            presets.insert(0, {'id': uuid4().hex, 'text': text, 'voice': voice})
             self._write_speech_presets(presets)
-            return presets
+        try:
+            self.preview_audio(text, voice)
+        except (FaceError, OSError):
+            pass
+        return presets
 
-    def update_speech_preset(self, preset_id, text):
+    def update_speech_preset(self, preset_id, text, voice=None):
         if not isinstance(preset_id, str) or not preset_id:
             raise ValueError('編集するセリフプリセットを指定してください')
         text = self.speech_text(text)
@@ -171,10 +213,16 @@ class FaceBridge:
                 raise FileNotFoundError('編集するセリフプリセットが見つかりません')
             if any(item['id'] != preset_id and item['text'] == text for item in presets):
                 raise ValueError('同じセリフがすでに登録されています')
-            if target['text'] != text:
+            normalized = self.normalize_voice(target.get('voice') if voice is None else voice)
+            if target['text'] != text or target.get('voice') != normalized:
                 target['text'] = text
+                target['voice'] = normalized
                 self._write_speech_presets(presets)
-            return presets
+        try:
+            self.preview_audio(text, normalized)
+        except (FaceError, OSError):
+            pass
+        return presets
 
     def delete_speech_preset(self, preset_id):
         if not isinstance(preset_id, str) or not preset_id:
@@ -448,6 +496,96 @@ class FaceBridge:
             self.cached, self.cached_at = state, time.monotonic()
             return dict(state)
 
+    @staticmethod
+    def subtitle():
+        runtime_dir = Path(os.environ.get('XDG_RUNTIME_DIR') or f'/run/user/{os.getuid()}')
+        try:
+            with (runtime_dir/'sirius-face-subtitle.json').open('rb') as stream:
+                data = json.loads(stream.read(8192))
+            if not isinstance(data, dict):
+                return ''
+            pid, text = data.get('pid'), data.get('text')
+            if type(pid) is not int or pid <= 0 or not isinstance(text, str):
+                return ''
+            os.kill(pid, 0)
+            return text[:1000]
+        except (OSError, ValueError, OverflowError):
+            return ''
+
+    def voice_models(self):
+        import urllib.error
+        import urllib.request
+
+        request = urllib.request.Request('http://127.0.0.1:50053/models', method='GET')
+        try:
+            with urllib.request.urlopen(request, timeout=10) as response:
+                data = json.loads(response.read(1_000_000).decode('utf-8'))
+        except (OSError, urllib.error.URLError, ValueError) as error:
+            raise FaceError('音声モデル一覧を取得できません') from error
+        rows = data.get('models') if isinstance(data, dict) else None
+        if not isinstance(rows, list):
+            raise FaceError('音声モデル一覧の形式が不正です')
+        models = []
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            style_id = row.get('style_id')
+            speaker = row.get('speaker')
+            style = row.get('style')
+            if type(style_id) is not int or not 0 <= style_id <= 1000000:
+                continue
+            if not isinstance(speaker, str) or not isinstance(style, str):
+                continue
+            models.append({
+                'style_id': style_id,
+                'speaker': speaker[:80],
+                'style': style[:80],
+            })
+            if len(models) >= 1000:
+                break
+        return models
+
+    def preview_audio(self, text, voice=None):
+        import urllib.error
+        import urllib.request
+
+        voice = self.normalize_voice(voice)
+        cache_key = hashlib.sha256(json.dumps(
+            {'text': text, 'voice': voice}, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
+        cache_path = self.speech_audio_dir / f'{cache_key}.wav'
+        if cache_path.is_file():
+            try:
+                return cache_path.read_bytes()
+            except OSError:
+                pass
+
+        payload = json.dumps({'text': text, 'voice': voice}).encode('utf-8')
+        request = urllib.request.Request(
+            'http://127.0.0.1:50053/synthesize', data=payload,
+            headers={'Content-Type': 'application/json'}, method='POST')
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                audio = response.read()
+        except urllib.error.HTTPError as error:
+            detail = error.read().decode('utf-8', errors='replace')[:300]
+            raise FaceError(f'音声プレビューを生成できません: {detail}') from error
+        except (OSError, urllib.error.URLError) as error:
+            raise FaceError('音声プレビューサービスへ接続できません') from error
+        if not audio:
+            raise FaceError('音声プレビューが空です')
+        self.speech_audio_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with tempfile.NamedTemporaryFile('wb', dir=self.speech_audio_dir,
+                                         prefix='.preview-', delete=False) as stream:
+            temporary = Path(stream.name)
+            try:
+                stream.write(audio)
+                stream.flush()
+                os.fsync(stream.fileno())
+                os.replace(temporary, cache_path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        return audio
+
     def action(self, data):
         if not isinstance(data, dict):
             raise ValueError('操作内容が不正です')
@@ -467,6 +605,16 @@ class FaceBridge:
             if action == 'speak' and ('[' in text or ']' in text):
                 raise ValueError('読み上げには制御タグを使えません')
             payload['text'] = text.strip()
+            if action == 'speak' and data.get('voice') is not None:
+                payload['voice'] = self.normalize_voice(data.get('voice'))
+            elif action == 'speak' and data.get('speed') is not None:
+                try:
+                    speed = float(data['speed'])
+                except (TypeError, ValueError):
+                    raise ValueError('読み上げ速度は0.5〜2.0で指定してください')
+                if not math.isfinite(speed) or not 0.5 <= speed <= 2.0:
+                    raise ValueError('読み上げ速度は0.5〜2.0で指定してください')
+                payload['voice'] = dict(VOICE_DEFAULTS, speed=speed)
         if action == 'instruction':
             text = data.get('text')
             mode = data.get('mode')
@@ -541,6 +689,14 @@ def register_face(app, auth_ok, bridge=None):
         response.headers['Cache-Control'] = 'no-store'
         return response
 
+    @bp.get('/api/face/subtitle')
+    def subtitle():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        response = jsonify(text=bridge.subtitle())
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
     @bp.post('/api/face/action')
     def action():
         if not auth_ok():
@@ -551,6 +707,31 @@ def register_face(app, auth_ok, bridge=None):
             return jsonify(error=str(error)), 400
         except (FaceError, OSError, subprocess.SubprocessError) as error:
             return jsonify(error=str(error)), 503
+
+    @bp.post('/api/face/preview-audio')
+    def preview_audio():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify(error='プレビュー内容が不正です'), 400
+        text = data.get('text')
+        try:
+            if not isinstance(text, str) or not text.strip() or len(text.strip()) > 140:
+                raise ValueError('プレビュー文字は1〜140文字で入力してください')
+            if '[' in text or ']' in text:
+                raise ValueError('プレビューには制御タグを使えません')
+            voice = data.get('voice')
+            if voice is None and data.get('speed') is not None:
+                voice = dict(VOICE_DEFAULTS, speed=float(data['speed']))
+            audio = bridge.preview_audio(text.strip(), voice)
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response = Response(audio, mimetype='audio/wav')
+        response.headers['Cache-Control'] = 'no-store'
+        return response
 
     @bp.get('/api/face/speech-now')
     def speech_now():
@@ -616,6 +797,17 @@ def register_face(app, auth_ok, bridge=None):
         except (FaceError, OSError) as error:
             return jsonify(error=str(error)), 503
 
+    @bp.get('/api/face/voice-models')
+    def voice_models():
+        if not auth_ok():
+            return jsonify(error='auth'), 401
+        try:
+            response = jsonify(models=bridge.voice_models())
+        except (FaceError, OSError) as error:
+            return jsonify(error=str(error)), 503
+        response.headers['Cache-Control'] = 'no-store'
+        return response
+
     @bp.get('/api/face/speech-presets')
     def speech_presets():
         if not auth_ok():
@@ -635,7 +827,7 @@ def register_face(app, auth_ok, bridge=None):
         if not isinstance(body, dict):
             return jsonify(error='セリフを入力してください'), 400
         try:
-            response = jsonify(presets=bridge.add_speech_preset(body.get('text')))
+            response = jsonify(presets=bridge.add_speech_preset(body.get('text'), body.get('voice')))
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except (FaceError, OSError) as error:
@@ -651,7 +843,7 @@ def register_face(app, auth_ok, bridge=None):
         if not isinstance(body, dict):
             return jsonify(error='セリフを入力してください'), 400
         try:
-            response = jsonify(presets=bridge.update_speech_preset(preset_id, body.get('text')))
+            response = jsonify(presets=bridge.update_speech_preset(preset_id, body.get('text'), body.get('voice')))
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except FileNotFoundError as error:
