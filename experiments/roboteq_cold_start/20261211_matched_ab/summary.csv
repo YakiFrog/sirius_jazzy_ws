@@ -1,0 +1,5 @@
+pair,method,rest_s,CB_before,HS_before,C_before,command_pairs,command_s,rpm_first_right_s,rpm_first_left_s,rpm_100_right_s,rpm_100_left_s,right_minus_left_s,CB_first_right_s,CB_first_left_s,max_pwm_right,max_pwm_left,max_current_right_A,max_current_left_A,min_V,fault_flags,motor_flags,max_timing_difference_ms,exact_command_values,stopped
+1,direct,90.003,-351,4,-312,126,2.500,0.066,0.114,0.066,0.168,-0.048,0.066,0.120,78,80,2.0,2.0,13.0,0,"(0, 0)",1.98,True,True
+1,ros,90.030,-351,4,-244,126,2.500,0.112,0.112,0.165,0.112,0.000,0.112,0.063,78,80,3.2,5.2,12.9,0,"(0, 0)",,,True
+2,direct,90.004,-351,4,-447,126,2.520,0.168,0.066,0.270,0.270,0.102,0.120,0.066,80,82,4.1000000000000005,4.1000000000000005,12.9,0,"(0, 0)",1.9,True,True
+2,ros,90.027,-351,4,-381,126,2.520,0.097,0.205,0.097,0.205,-0.108,0.097,0.211,81,83,4.7,6.6000000000000005,12.9,0,"(0, 0)",,,True

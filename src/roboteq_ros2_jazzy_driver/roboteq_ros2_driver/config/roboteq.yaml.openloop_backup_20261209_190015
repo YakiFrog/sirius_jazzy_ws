@@ -1,0 +1,81 @@
+roboteq_ros2_driver:
+  ros__parameters:
+    pub_odom_tf: true
+    odom_frame: "sirius3/odom"
+    base_frame: "sirius3/base_footprint"
+    cmdvel_topic: "cmd_vel"
+    odom_topic: "odom"
+    port: "/dev/roboteq"
+    baud: 230400
+    open_loop: false
+    wheel_circumference: 0.825 # タイヤを紐で一周した長さ(m)
+    track_width: 0.40
+    max_amps: 12.0
+    max_rpm: 58
+    gear_ratio: 1.0  # pulseが既に車輪1回転あたりのカウント数を表す場合は1.0に設定
+    pulse: 475  # エンコーダのパルス数（車輪1回転あたり）
+    max_speed: 1.5  # m/s
+    # 全10項目を単一ストリームで取得。3ms/項目で各約33Hz（エンコーダ含む）。
+    odom_stream_interval_ms: 3
+    odom_publish_hz: 20.0
+    # 電圧/電流/フォルト等のテレメトリ配信
+    publish_status: true
+    status_topic: "roboteq/status"
+    status_publish_hz: 20.0
+    # 診断も同じ定期受信に含める。個別問い合わせは定期受信を停止させるため禁止。
+    publish_diagnostics: true
+    diagnostics_topic: "roboteq/diagnostics"
+    diagnostics_publish_hz: 50.0
+    # ソフトウェア閉ループ車輪速度制御(エンコーダ速度フィードバック + FF + PI)
+    # 規定: 有効。蛇行・左右差・過電圧を改善(15F-0925ループで検証)。
+    # falseにすると従来のオープンループ指令。
+    closed_loop: false
+    right_wheel_start_duty: 58.0
+    cl_kp: 120.0        # duty / (m/s)  15F-0925ループで最良
+    cl_ki: 250.0        # duty / (m/s*s)
+    cl_kd: 0.0
+    cl_control_hz: 50.0
+    cl_max_duty: 1000
+    cl_anti_windup: 0.5  # 積分クランプ(m/s*s) ※コード側で400/kiも適用
+    cl_min_speed: 0.0    # デッドバンド補償(0=無効)。0.15で試したが速度ディップ悪化のため無効化
+    cl_duty_slew: 3000.0 # duty変化の上限[duty/s] 回生スパイク抑制
+    cl_duty_lpf_tau: 0.08 # duty出力ローパス時定数[s] 速度振動抑制
+    cl_feedback_alpha: 0.5 # 車輪速度フィードバック平滑化(小=強い) 0.3は蛇行悪化のため0.5
+    # 非常停止(e-stop)検知: /stop に加え Roboteq のフォルト等を e-stop として扱い、
+    # 閉ループ状態(目標/積分/duty)をリセットして解除時の暴走を防ぐ。
+    # 電圧低下による物理停止を電子停止へラッチしない。復電後は物理側のみ自動復帰。
+    estop_latch_hardware: false
+    estop_start_active: false # Electronic stop is controlled explicitly, not by startup.
+    estop_detect_fault: true   # FFビットによる検知を有効化
+    estop_ff_mask: 20          # 4=UnderVoltage | 16=E-Stop (bit2 overvoltageは回生で頻発するため除外)
+    # 物理e-stopは電源遮断でFFが出ず(?)、バッテリ電圧のみ降下するため電圧検知を有効化。
+    # 正常約13.3V / 物理e-stopで10.3V以下へ降下 / FF=4は5V未満まで出ない。
+    estop_min_voltage: 10.5    # この値未満でe-stop扱い(0=無効)
+    estop_recovery_voltage: 12.0 # この値以上で復帰(0=min+0.5)
+    estop_telemetry_timeout: 0.0 # テレメトリ途絶[s]をe-stop扱い(0=無効)。例: 0.5
+    estop_debounce_count: 5    # フォルト/テレメトリ途絶の確定回数(100Hz検知 → 5で約50ms)
+    # 低電圧だけは短いサグで止まらないよう時間で確定する。
+    # 0.30s未満の電圧ディップは無視し、それ以上続いた場合だけ停止する。
+    low_voltage_confirm_time: 0.30 # 低電圧確定時間[s]
+    # 低電圧停止をいきなり!G 0にせず、この減速度で目標速度を0までランプする。
+    # 0で無効(従来の即時停止)。物理E-stop/MDフォルトはこの設定に関係なく即時停止。
+    low_voltage_stop_decel: 0.80   # m/s^2
+    # これ未満は危険なので、確認時間を待たず即時ハード停止する。
+    low_voltage_hard_voltage: 9.0  # V
+    # 低電圧停止後、電圧が復帰してから再発進まで待つ時間。
+    estop_recovery_hold: 0.50      # s
+    # 再発進時の加速度上限。停止後のガタン・再加速ショックを抑える。
+    estop_resume_accel: 0.60       # m/s^2
+    speed_scale: 0.52 # 速度指令のスケーリング係数: 0.50 でほぼ司令した通りの速度になる
+    # 55% はやすぎる
+    # 45% おそすぎる
+    kp_soft: 0.3  # ソフトウェアP制御用のゲイン (0.6 -> 0.3 に減衰させて急激なトルク変化を防止)
+    min_speed_threshold: 0.18  # 低速時の底上げしきい値 (0.18 * speed_scale = 0.094 m/s -> モーター出力約117となり静止摩擦を突破可能)
+    # 機体ごとのモーター結線・エンコーダ方向。値は +1.0 または -1.0。
+    # ここの値は他ロボットで動作中の共通既定値。
+    motor_sign_r: 1.0
+    motor_sign_l: -1.0
+    encoder_sign_r: -1.0
+    encoder_sign_l: 1.0
+    # 1回のストリーム受信で許容する最大車輪回転量。カウンタ飛び防止。
+    max_encoder_step_revolutions: 0.25

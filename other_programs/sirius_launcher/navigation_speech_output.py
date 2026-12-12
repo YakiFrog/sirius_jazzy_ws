@@ -17,12 +17,14 @@ class Announcement:
     ready_at: float
     expires_at: float
     priority: int
+    voice: dict | None = None
 
 
 class NavigationSpeechOutput:
-    def __init__(self, send, enabled, logger=None):
+    def __init__(self, send, enabled, logger=None, line_enabled=None):
         self.send = send
         self.enabled = enabled
+        self.line_enabled = line_enabled or (lambda key: True)
         self.logger = logger or logging.getLogger(__name__)
         self.condition = threading.Condition()
         self.pending = {}
@@ -30,7 +32,7 @@ class NavigationSpeechOutput:
         self.protect_fault_until = 0.
         threading.Thread(target=self.run, daemon=True, name='navigation-speech-output').start()
 
-    def enqueue(self, key, text, direction=None):
+    def enqueue(self, key, text, direction=None, *, voice=None):
         now = time.monotonic()
         fault = key in FAULTS
         stop = key in OBSTACLE_STOPS
@@ -43,7 +45,7 @@ class NavigationSpeechOutput:
                     self.pending.pop(other, None)
             self.pending[key] = Announcement(
                 key, text, direction, now + (1.2 if fault else 0.), now + (6. if stop else 4.),
-                2 if stop else 0 if fault else 1)
+                2 if stop else 0 if fault else 1, voice)
             self.condition.notify()
         return True
 
@@ -66,11 +68,14 @@ class NavigationSpeechOutput:
                     # Speak() starts an interrupting playback; suppress a
                     # related generic error while this utterance is playing.
                     self.protect_fault_until = now + 6.
-            if not self.enabled():
+            if not self.enabled() or not self.line_enabled(item.key):
                 continue
             try:
                 self.logger.info(f'自動読み上げ: {item.key} / {item.text}')
-                self.send(item.text, item.direction)
+                if item.voice is None:
+                    self.send(item.text, item.direction)
+                else:
+                    self.send(item.text, item.direction, item.voice)
                 self.logger.info(f'Face受付: {item.key}')
             except Exception as error:
                 self.logger.warning(f'走行状態の読み上げに失敗しました: {item.key} / {error}')

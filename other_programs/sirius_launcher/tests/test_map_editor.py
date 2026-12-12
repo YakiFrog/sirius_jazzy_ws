@@ -148,7 +148,7 @@ def test_rejects_actions_that_mv_goal_cannot_use_together(editor):
     invalid = dict(waypoints=[dict(number=1, x=0, y=0, angle_radians=0, change_map='next.yaml',
                                   initial_pose={'x': 0, 'y': 0, 'yaw_mode': 'current'})])
     response = client.post('/api/map-editor/waypoints', json=dict(name='invalid.yaml', document=invalid))
-    assert response.status_code == 400 and 'separate waypoints' in response.json['error']
+    assert response.status_code == 400 and '座標を直接指定する初期姿勢は別のWP' in response.json['error']
     assert not (root / 'waypoints' / 'invalid.yaml').exists()
 
 
@@ -639,3 +639,50 @@ def test_map_editor_header_keeps_actions_on_one_line():
     assert '#me-map-label { flex: 1 1 auto; }' in style
     assert "el('me-route-label').title = routeLabel" in (root / 'static' / 'map_editor.js').read_text(encoding='utf-8')
     assert 'map_editor.css?v=' in page
+
+
+def test_opens_and_exports_map_change_that_preserves_heading(editor):
+    client, root = editor
+    document = dict(waypoints=[dict(number=98, x=61.3, y=-164.1, angle_radians=-0.47,
+                                   change_map='1128-atc-2f-01',
+                                   initial_pose={'position_mode': 'first_waypoint', 'yaw_mode': 'current'})])
+    source = root / 'waypoints' / '1128-atc-02.yaml'
+    source.write_text(yaml.safe_dump(document))
+    response = client.get('/api/map-editor/waypoints', query_string={'path': str(source)})
+    assert response.status_code == 200
+    assert response.json['document'] == document
+    saved = client.post('/api/map-editor/waypoints', json=dict(name='copy.yaml', document=document))
+    assert saved.status_code == 201
+    assert yaml.safe_load((root / 'waypoints' / 'copy.yaml').read_text()) == document
+
+
+def test_navigation_mode_is_validated_against_available_modes():
+    document = dict(waypoints=[dict(
+        number=1, x=0, y=0, angle_radians=0, navigation_mode='wait_normal')])
+    map_editor.validate_waypoints(
+        document, export=True, navigation_modes=lambda mode: mode == 'wait_normal')
+    document['waypoints'][0]['navigation_mode'] = 'warp'
+    with pytest.raises(ValueError, match='利用できません'):
+        map_editor.validate_waypoints(
+            document, export=True, navigation_modes=lambda mode: mode == 'wait_normal')
+    document['waypoints'][0]['navigation_mode'] = ''
+    with pytest.raises(ValueError, match='走行モードを選択'):
+        map_editor.validate_waypoints(document, export=True)
+
+
+def test_offers_visual_tags_and_exports_tagged_waypoint_speech(editor):
+    client, root = editor
+    response = client.get('/api/map-editor/speech-tags')
+    assert response.status_code == 200
+    tags = {item['tag'] for group in response.json['groups'] for item in group['tags']}
+    assert {'broken', 'hurt', 'battery', 'sparkle', 'blush', 'look', 'shake', 'reset'} <= tags
+    assert {'nav', 'llm', 'ping'}.isdisjoint(tags)
+    line = '[happy][sparkle:0.8]到着！[blush:3][look:left][broken:2][reset]'
+    waypoint = dict(number=1, x=0, y=0, angle_radians=0, speech=line)
+    payload = dict(name='tagged.yaml', document=dict(waypoints=[waypoint]))
+    assert client.post('/api/map-editor/waypoints', json=payload).status_code == 201
+    assert yaml.safe_load((root / 'waypoints' / 'tagged.yaml').read_text())['waypoints'][0]['speech'] == line
+    waypoint['speech'] = '[nav]進んで'
+    response = client.post('/api/map-editor/waypoints', json={**payload, 'name': 'invalid.yaml'})
+    assert response.status_code == 400
+    assert 'ウェイポイント 1' in response.json['error']

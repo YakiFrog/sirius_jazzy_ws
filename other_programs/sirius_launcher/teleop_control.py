@@ -5,9 +5,11 @@ import math
 class VelocityControl:
     LINEAR_STEP, ANGULAR_STEP = .1, .157
     ROTATION_START_SPEED = .314
-    LINEAR_MAX, ANGULAR_MAX = 2., 3.14
+    LINEAR_MAX, ANGULAR_MAX = 1.0, .9
+    LINEAR_MIN_LIMIT, LINEAR_MAX_LIMIT = .1, 2.0
+    ANGULAR_MIN_LIMIT, ANGULAR_MAX_LIMIT = .1, 3.14
     LINEAR_ACCEL, ANGULAR_ACCEL = .8, 1.
-    TIMEOUT = 1.
+    TIMEOUT = 4.
     KEYS = {65, 66, 67, 68, 44, 46}
 
     def __init__(self):
@@ -17,6 +19,8 @@ class VelocityControl:
         self.linear = self.angular = 0.
         self.reason = '操作は無効です'
         self.sequences = {}
+        self.linear_max = self.LINEAR_MAX
+        self.angular_max = self.ANGULAR_MAX
 
     def stop(self, reason='停止しました'):
         self.owner = None
@@ -24,11 +28,30 @@ class VelocityControl:
         self.linear = self.angular = 0.
         self.reason = reason
 
-    def command(self, action, session, sequence, now, key=None, blocked=''):
+    def set_limits(self, linear_max=None, angular_max=None):
+        values = (self.linear_max if linear_max is None else linear_max,
+                  self.angular_max if angular_max is None else angular_max)
+        try:
+            linear, angular = float(values[0]), float(values[1])
+        except (TypeError, ValueError):
+            return 'invalid limits'
+        if (not math.isfinite(linear) or not math.isfinite(angular)
+                or not self.LINEAR_MIN_LIMIT <= linear <= self.LINEAR_MAX_LIMIT
+                or not self.ANGULAR_MIN_LIMIT <= angular <= self.ANGULAR_MAX_LIMIT):
+            return 'invalid limits'
+        self.linear_max, self.angular_max = linear, angular
+        self.target_linear = max(-linear, min(linear, self.target_linear))
+        self.target_angular = max(-angular, min(angular, self.target_angular))
+        self.linear = max(-linear, min(linear, self.linear))
+        self.angular = max(-angular, min(angular, self.angular))
+        return ''
+
+    def command(self, action, session, sequence, now, key=None, blocked='',
+                linear_max=None, angular_max=None):
         if (not isinstance(session, str) or not 16 <= len(session) <= 80
                 or type(sequence) is not int or sequence < 1):
             return 'invalid session or sequence'
-        if action not in {'arm', 'heartbeat', 'key', 'disable', 'stop'}:
+        if action not in {'arm', 'heartbeat', 'key', 'disable', 'stop', 'limits'}:
             return 'invalid action'
         if action == 'key' and (type(key) is not int or key not in self.KEYS):
             return 'invalid key'
@@ -38,6 +61,14 @@ class VelocityControl:
         if len(self.sequences) > 128:
             oldest = next(k for k in self.sequences if k != self.owner)
             self.sequences.pop(oldest)
+        if action == 'limits':
+            if self.owner and self.owner != session:
+                return '別の画面で操作中です'
+            return self.set_limits(linear_max, angular_max)
+        if action == 'arm' and (linear_max is not None or angular_max is not None):
+            error = self.set_limits(linear_max, angular_max)
+            if error:
+                return error
         if action == 'stop':
             if self.owner == session and not blocked:
                 # A normal stop zeros both axes while retaining the operator.
@@ -65,9 +96,9 @@ class VelocityControl:
         self.last_heartbeat = now
         if action == 'key':
             if key == 65:
-                self.target_linear = min(self.LINEAR_MAX, self.target_linear+self.LINEAR_STEP)
+                self.target_linear = min(self.linear_max, self.target_linear+self.LINEAR_STEP)
             elif key == 66:
-                self.target_linear = max(-self.LINEAR_MAX, self.target_linear-self.LINEAR_STEP)
+                self.target_linear = max(-self.linear_max, self.target_linear-self.LINEAR_STEP)
             elif key in (68, 67):
                 direction = 1 if key == 68 else -1
                 angular = self.target_angular + direction * self.ANGULAR_STEP
@@ -75,7 +106,7 @@ class VelocityControl:
                 # Skip that target for pivot keys while keeping fine steering on the move.
                 if self.target_linear == 0 and 0 < abs(angular) < self.ROTATION_START_SPEED:
                     angular = direction * self.ROTATION_START_SPEED if angular * direction > 0 else 0.
-                self.target_angular = max(-self.ANGULAR_MAX, min(self.ANGULAR_MAX, angular))
+                self.target_angular = max(-self.angular_max, min(self.angular_max, angular))
             elif key == 44:
                 self.target_linear = 0.
             elif key == 46:
@@ -101,5 +132,5 @@ class VelocityControl:
                 'target_angular': self.target_angular, 'linear': self.linear,
                 'angular': self.angular, 'reason': self.reason,
                 'linear_step': self.LINEAR_STEP, 'angular_step': self.ANGULAR_STEP,
-                'linear_max': self.LINEAR_MAX, 'angular_max': self.ANGULAR_MAX,
+                'linear_max': self.linear_max, 'angular_max': self.angular_max,
                 'timeout_seconds': self.TIMEOUT}

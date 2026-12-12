@@ -1,0 +1,5 @@
+[INFO] [1796967964.575264232] [roboteq_ros2_driver]: Opening serial port on /dev/roboteq at 230400...
+[INFO] [1796967964.575816389] [roboteq_ros2_driver]: Successfully opened serial port
+[INFO] [1796967964.671405138] [roboteq_ros2_driver]: Drive config: wheel_circumference=0.8250 pulse=475 gear_ratio=1.000 speed_scale=0.5200 motor_sign=(R=-1,L=-1) encoder_sign=(R=-1,L=-1)
+[INFO] [1796967974.093195615] [rclcpp]: signal_handler(signum=2)
+stop

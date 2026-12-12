@@ -34,14 +34,25 @@ def test_limits_do_not_overshoot_and_scn_acceleration_is_applied():
     m = control()
     for seq in range(2, 50):
         m.command('key', OWNER, seq, 10., 65)
-    assert m.target_linear == 2.
+    assert m.target_linear == 1.0
     m.tick(10.1, .1)
     assert m.linear == pytest.approx(.08)
     for seq in range(50, 100):
         m.command('key', OWNER, seq, 10.1, 68)
-    assert m.target_angular == 3.14
+    assert m.target_angular == .9
     m.tick(10.2, .1)
     assert m.angular == pytest.approx(.1)
+
+
+def test_teleop_limits_are_configurable_and_clamp_targets():
+    m = control()
+    m.command('key', OWNER, 2, 10., 65)
+    assert m.target_linear == .1
+    assert m.command('limits', OWNER, 3, 10., linear_max=.05, angular_max=.9) == 'invalid limits'
+    assert not m.command('limits', OWNER, 4, 10., linear_max=1.2, angular_max=.8)
+    assert m.snapshot()['linear_max'] == 1.2 and m.snapshot()['angular_max'] == .8
+    assert not m.command('key', OWNER, 5, 10., 65)
+    assert m.target_linear == .2
 
 
 def test_timeout_stops_immediately_and_late_inputs_cannot_resume_motion():
@@ -49,7 +60,7 @@ def test_timeout_stops_immediately_and_late_inputs_cannot_resume_motion():
     m.command('key', OWNER, 2, 10., 65)
     m.tick(10.5, .1)
     assert m.linear > 0
-    m.tick(11.01, .1)
+    m.tick(14.01, .1)
     assert not m.owner and m.linear == m.target_linear == 0
     assert m.command('heartbeat', OWNER, 3, 11.1)
     assert m.command('key', OWNER, 4, 11.2, 65)
@@ -80,7 +91,7 @@ def test_own_normal_stop_zeros_immediately_and_keeps_session_ready():
     assert m.linear==m.angular==m.target_linear==m.target_angular==0
     assert not m.command('key',OWNER,5,10.3,65)
     assert m.target_linear==.1 and m.target_angular==0
-    m.tick(11.31,.1)
+    m.tick(14.31,.1)
     assert not m.owner and m.linear==0  # A stop does not remove the timeout.
 
 

@@ -2,6 +2,7 @@
 import math
 import json
 import time
+from collections import deque
 
 
 PHYSICAL_STOP_LOW_VOLTAGE = 8.0
@@ -13,6 +14,42 @@ def number(value, low=None, high=None):
     except (ValueError, TypeError): return None
     if not math.isfinite(result) or (low is not None and result<low) or (high is not None and result>high):
         return None
+    return result
+
+
+def _json_safe(value):
+    if isinstance(value, dict):
+        return {str(key): _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, bool) or value is None or isinstance(value, (int, str)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    try:
+        return [_json_safe(item) for item in value]
+    except TypeError:
+        return str(value)
+
+
+def _message_dict(message):
+    try:
+        from rosidl_runtime_py.convert import message_to_ordereddict
+        return _json_safe(message_to_ordereddict(message))
+    except (ImportError, AttributeError, TypeError, ValueError):
+        source = vars(message) if hasattr(message, '__dict__') else {}
+        return _json_safe(source)
+
+
+def _numeric_fields(data):
+    result = {}
+    if not isinstance(data, dict):
+        return result
+    for key, value in data.items():
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        if math.isfinite(value):
+            result[key] = float(value)
     return result
 
 
@@ -78,6 +115,11 @@ def normalize_solix(message):
             'charge_complete_at':stamp+charge*3600 if stamp is not None and charge is not None else None,
             'ports':{key:number(ports.get(key),0) for key in ('ac_input','solar_input','ac_output','dc_output','usb_c1','usb_c2','usb_c3','usb_a1')},
             'output_states':{key:states.get(key) if states.get(key) in ('on','off') else None for key in ('ac','dc')},
+            'battery_poll_errors':data.get('battery_poll_errors'),
+            'battery_reconnects':data.get('battery_reconnects'),
+            'battery_last_error':data.get('battery_last_error'),
+            'battery_last_error_age':data.get('battery_last_error_age'),
+            'battery_last_telemetry_age':data.get('battery_last_telemetry_age'),
             'device_mac':data.get('device_mac') if isinstance(data.get('device_mac'),str) else None}
 
 
@@ -88,12 +130,17 @@ class BatteryStore:
         self.sources=[]
         self.errors=[]
         self.driver_stop=None
+        self.md_status=None
+        self.md_diagnostics=None
+        self.md_history=deque(maxlen=240)
+        self._md_last_sample=0.0
 
     def ingest(self, topic, kind, message, now):
         if kind == 'RoboteqDiagnostics':
             self.driver_stop = {'received': now, 'software': bool(message.software_estop),
                                 'hardware': bool(message.hardware_estop),
                                 'active': bool(message.estop_active), 'topic': topic}
+            self._ingest_md(kind, topic, message, now)
             return
         if topic not in self.records and len(self.records)>=32:
             del self.records[min(self.records,key=lambda key:self.records[key]['received'])]
@@ -108,6 +155,43 @@ class BatteryStore:
                 and previous.get('physical_emergency_stop') is True):
             data['physical_emergency_stop'] = True
         self.records[topic] = {**data,'topic':topic,'received':now}
+        if kind == 'RoboteqStatus':
+            self._ingest_md(kind, topic, message, now)
+
+    def _ingest_md(self, kind, topic, message, now):
+        record = {'received': now, 'topic': topic, 'data': _message_dict(message)}
+        if kind == 'RoboteqStatus':
+            self.md_status = record
+        elif kind == 'RoboteqDiagnostics':
+            self.md_diagnostics = record
+        if now - self._md_last_sample < .5:
+            return
+        self._md_last_sample = now
+        sample = {'timestamp': time.time()}
+        for source in (self.md_status, self.md_diagnostics):
+            if source:
+                sample.update(_numeric_fields(source['data']))
+        self.md_history.append(sample)
+
+    def md_snapshot(self, now):
+        def record(source, max_age=2.0):
+            if not source:
+                return None
+            age = max(0, now - source['received'])
+            return {**source['data'], 'topic': source['topic'],
+                    'age_seconds': age, 'stale': age > max_age}
+        status = record(self.md_status)
+        diagnostics = record(self.md_diagnostics)
+        if status is None and diagnostics is None:
+            state = 'waiting'
+        elif ((status is None or status['stale']) and
+              (diagnostics is None or diagnostics['stale'])):
+            state = 'stale'
+        else:
+            state = 'live'
+        return {'state': state, 'status': status, 'diagnostics': diagnostics,
+                'history': list(self.md_history), 'history_window_seconds': 120,
+                'sample_interval_seconds': .5}
 
     def snapshot(self, now):
         empty={'state':'waiting','voltage':None,'percentage':None,'current':None,

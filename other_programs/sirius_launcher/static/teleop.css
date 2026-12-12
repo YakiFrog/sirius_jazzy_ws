@@ -107,3 +107,13 @@
 
 .drive-speed .drive-reset{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;margin-top:10px;padding:7px 3px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font-size:10px;cursor:pointer;touch-action:manipulation}
 .drive-reset kbd{font:11px ui-monospace,monospace;color:var(--muted)}.drive-speed .drive-reset:hover:not(:disabled){border-color:var(--accent);background:var(--accent-bg)}.drive-speed .drive-reset:disabled{opacity:.4;cursor:not-allowed}
+
+/* Teleop speed limits: CH1=right, CH2=left; defaults 1.0 m/s and 0.9 rad/s. */
+.drive-limits{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.drive-limits label{display:flex;align-items:center;gap:5px;min-width:0;color:var(--muted);font-size:9px}
+.drive-limits input{width:100%;min-width:0;min-height:32px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:11px ui-monospace,monospace;text-align:right}
+.drive-limits label span{flex:0 0 auto;color:var(--faint);font-size:8px}
+.drive-limits button{grid-column:1/-1;min-height:32px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font-size:10px;cursor:pointer}
+.drive-limits button:hover{border-color:var(--accent);color:var(--accent)}
+.drive-limits small{grid-column:1/-1;color:var(--faint);font-size:8px;line-height:1.4}
+@media(max-width:900px){.drive-limits{grid-template-columns:1fr 1fr}}

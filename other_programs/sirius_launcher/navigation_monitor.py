@@ -136,7 +136,7 @@ class NavigationReceiver:
         from sensor_msgs.msg import LaserScan
         from rclpy.qos import qos_profile_sensor_data
         from face_bridge import FaceBridge, FaceError
-        from automatic_speech import render_line
+        from automatic_speech import line_enabled, render_line, voice_for_line
         from navigation_speech import watch_navigation_speech
         from navigation_speech_output import NavigationSpeechOutput
         self.state = NavigationState()
@@ -145,8 +145,8 @@ class NavigationReceiver:
         def speech_enabled():
             return face.speech_settings()['enabled']
 
-        def send(text, direction):
-            face.rpc({'action': 'automatic_speak', 'text': text})
+        def send(text, direction, voice=None):
+            face.rpc({'action': 'automatic_speak', 'text': text, 'voice': voice})
             gaze = {'前方': 'center', '後方': 'center', '左側': 'left', '右側': 'right'}.get(direction)
             if gaze:
                 try:
@@ -154,12 +154,14 @@ class NavigationReceiver:
                 except (FaceError, OSError, ValueError) as error:
                     node.get_logger().debug(f'視線移動をスキップ: {error}')
 
-        output = NavigationSpeechOutput(send, speech_enabled, node.get_logger())
+        output = NavigationSpeechOutput(
+            send, speech_enabled, node.get_logger(), line_enabled=line_enabled)
 
         def announce(key, **variables):
-            if not speech_enabled():
+            if not speech_enabled() or not line_enabled(key):
                 return False
-            return output.enqueue(key, render_line(key, **variables), variables.get('direction'))
+            return output.enqueue(key, render_line(key, **variables), variables.get('direction'),
+                                  voice=voice_for_line(key))
 
         announcements = WaitPathAnnouncements(announce)
         self.speech_timer = node.create_timer(.2, lambda: announcements.poll(
@@ -194,6 +196,8 @@ class NavigationReceiver:
         def driver(msg):
             now = time.monotonic()
             self.state.ingest('driver', bool(msg.estop_active), now)
+            self.state.ingest('electronic_estop', bool(msg.software_estop), now)
+            self.state.ingest('physical_estop', bool(msg.hardware_estop), now)
             self.state.ingest('driver_communication', bool(msg.status_flags_valid
                 and msg.status_flags_age < 3 and msg.command_write_ok_ch1
                 and msg.command_write_ok_ch2), now)

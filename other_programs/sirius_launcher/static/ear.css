@@ -13,3 +13,28 @@
  .face-dialog.ear-side-by-side .ear-device-tabs{display:none}
 }
 
+.ear-live{margin:12px 0 0;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.ear-live-head{display:flex;align-items:center;gap:9px;min-width:0}
+.ear-live-head strong{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.ear-live-badge{flex:0 0 auto;padding:3px 7px;border:1px solid var(--line);border-radius:999px;font-size:10px;color:var(--muted)}
+.ear-live[data-state=on] .ear-live-badge{color:var(--accent);border-color:var(--accent);background:var(--accent-bg)}
+.ear-live[data-state=test] .ear-live-badge{color:var(--amber,#e5bd79);border-color:#e5bd7966}
+.ear-live[data-state=off] .ear-live-badge{color:var(--muted);border-style:dashed}
+.ear-live[data-state=stop] .ear-live-badge{color:var(--red);border-color:var(--red)}
+.ear-live[data-state=unknown] .ear-live-badge{color:var(--muted)}
+.ear-live-detail{margin:6px 0 11px;color:var(--muted);font-size:11px;line-height:1.5}
+.ear-led-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ear-led{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.ear-led b{display:block;font-size:11px;font-weight:600}
+.ear-led small{display:block;margin-top:2px;color:var(--muted);font-size:9px;line-height:1.35;overflow-wrap:anywhere}
+.ear-led-dot{flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--line);background:transparent;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 10%,transparent)}
+.ear-led-dot.is-mode{border-color:var(--accent);background:var(--accent)!important;box-shadow:0 0 9px color-mix(in srgb,var(--accent) 55%,transparent)}
+.ear-led-dot.is-off{border-style:dashed;box-shadow:none}
+.ear-live[data-state=stop] .ear-led-dot:not(.is-off){box-shadow:0 0 9px color-mix(in srgb,var(--red) 45%,transparent)}
+@media(max-width:480px){.ear-live{padding:11px}.ear-live-head strong{font-size:14px}.ear-led-pair{gap:6px}.ear-led{padding:7px;gap:6px}.ear-led-dot{width:15px;height:15px}.ear-led small{font-size:8px}}
+
+/* Ear BLE adapter selector for isolating internal vs USB Bluetooth. */
+.ear-adapter-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.ear-adapter-row label{display:flex;align-items:center;gap:7px;font-size:10px;color:var(--muted);font-weight:600}
+.ear-adapter-row select{min-width:150px;min-height:34px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:10px ui-monospace,monospace}
+.ear-adapter-row small{flex:1 1 100%;font-size:8px;color:var(--faint);line-height:1.5}

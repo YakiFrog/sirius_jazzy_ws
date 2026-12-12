@@ -175,3 +175,44 @@
  }
  .launcher-face-subtitle::before{display:none}
 }
+
+/* Embed the existing teleop panel in the Face operation dialog. */
+.face-teleop-section{grid-column:1/-1;min-width:0}
+.face-teleop-section .face-section-head{justify-content:space-between}
+.face-teleop-section .face-section-head h3{margin:0}
+#face-teleop-toggle{flex:0 0 auto;min-height:30px;padding:4px 10px;font-size:10px}
+.face-teleop-slot{max-height:min(48dvh,520px);overflow:auto;overscroll-behavior:contain;border-radius:9px}
+.face-teleop-slot[hidden]{display:none!important}
+.face-teleop-slot .drive-panel{grid-column:auto;grid-row:auto;width:100%;height:auto;max-height:none;min-height:0;padding:12px;gap:10px;border-radius:8px;background:var(--panel-2);box-shadow:none;font-size:11px}
+.face-teleop-slot .drive-heading h2{font-size:15px}
+.face-teleop-slot .drive-help{font-size:9px;line-height:1.6}
+.face-teleop-slot .drive-close{display:none!important}
+@media(max-width:480px){
+ .face-teleop-slot{max-height:none;overflow:visible}
+ .face-teleop-slot .drive-panel{padding:10px}
+}
+
+/* Collapsible voice settings and speech-preset list. */
+.face-voice-settings,.face-speech-preset-panel{margin:0 0 8px;padding:7px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel-2)}
+.face-voice-settings>summary,.face-speech-preset-panel>summary{display:flex;align-items:center;gap:7px;min-height:28px;font-size:10px;font-weight:600;color:var(--text);cursor:pointer;list-style:none}
+.face-voice-settings>summary::-webkit-details-marker,.face-speech-preset-panel>summary::-webkit-details-marker{display:none}
+.face-voice-settings>summary::before,.face-speech-preset-panel>summary::before{content:"▸";flex:0 0 auto;color:var(--muted);transition:transform .15s}
+.face-voice-settings[open]>summary::before,.face-speech-preset-panel[open]>summary::before{transform:rotate(90deg)}
+.face-voice-settings>summary small,.face-speech-preset-panel>summary small{margin-left:auto;color:var(--muted);font-size:9px;font-weight:400}
+.face-voice-settings[open]>summary,.face-speech-preset-panel[open]>summary{margin-bottom:7px}
+.face-voice-settings .face-voice-controls{margin:0}
+.face-speech-preset-head{justify-content:flex-end;margin:0 0 4px}
+.face-speech-current-voice{font-size:9px;margin:0 0 5px!important}
+.face-speech-preset-copy{display:block;min-width:0;line-height:1.35}
+.face-speech-preset-voice{display:block;margin-top:2px;color:var(--muted);font-size:8px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.face-speech-preset-text{align-content:center;height:auto;min-height:38px}
+.face-speech-preset-editor{grid-template-columns:minmax(0,1fr) 44px 38px}
+.face-speech-preset-editor>input{grid-column:1/-1}
+.face-speech-preset-voice-editor{grid-column:1/-1;display:grid;gap:5px;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.face-speech-preset-voice-row{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted);font-size:9px}
+.face-speech-preset-voice-row:first-child{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:4px}
+.face-speech-preset-voice-row select{min-width:0;min-height:28px;padding:3px 5px;border:1px solid var(--line);border-radius:5px;background:var(--panel-2);color:var(--text);font:inherit;font-size:9px}
+.face-speech-preset-voice-row input{flex:1;min-width:0;accent-color:var(--accent)}
+.face-speech-preset-voice-row output{flex:0 0 3.2em;text-align:right;color:var(--text);font:9px ui-monospace,monospace}
+.face-speech-preset-save{grid-column:2}
+.face-speech-preset-cancel{grid-column:3}

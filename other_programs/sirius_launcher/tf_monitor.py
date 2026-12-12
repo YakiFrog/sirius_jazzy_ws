@@ -202,6 +202,7 @@ def receive():
         now = time.monotonic()
         data=store.snapshot(now, publishers)
         data['battery']=battery.store.snapshot(now)
+        data['md']=battery.store.md_snapshot(now)
         data['navigation']=navigation.state.snapshot(now)
         data['cameras']=cameras.snapshot(now)
         print(json.dumps(data, allow_nan=False), flush=True)

@@ -116,3 +116,18 @@
  #nav-speech-events h4 { grid-column:1/-1; }
  #nav-speech-events button { margin:0; }
 }
+
+/* Per-condition automatic speech switch. */
+.nav-speech-line-toggle{display:flex;align-items:center;gap:8px;margin:0 0 9px!important;font-size:11px;font-weight:600;cursor:pointer}
+.nav-speech-line-toggle input{width:16px;height:16px;margin:0;accent-color:var(--accent)}
+#nav-speech-events button[data-enabled="false"]{opacity:.58}
+#nav-speech-events button[data-enabled="false"]::after{content:"OFF";margin-left:auto;padding:2px 5px;border:1px solid var(--line);border-radius:4px;font-size:8px;font-weight:650;color:var(--muted)}
+
+.nav-speech-voice{margin:10px 0}
+.nav-speech-voice summary{cursor:pointer;font-weight:600}
+#nav-speech-voice-controls{border:0;padding:0;margin:6px 0;min-width:0}
+#nav-speech-voice-controls label{display:grid;grid-template-columns:4em minmax(0,1fr) 3em;align-items:center;gap:8px;margin:6px 0}
+#nav-speech-voice-controls select{grid-column:2 / -1;min-width:0}
+#nav-speech-voice-controls output{font-variant-numeric:tabular-nums}
+#nav-speech-audio{display:block;width:min(100%,280px);margin-top:6px}
+#nav-speech-audio[hidden]{display:none}

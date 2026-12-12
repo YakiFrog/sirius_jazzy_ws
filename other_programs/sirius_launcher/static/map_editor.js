@@ -225,7 +225,10 @@
         <details class="me-card me-disclosure" id="me-landmark-panel" hidden>
           ${sectionSummary('landmark', 'Landmarks', 'me-landmark-count')}
           <div id="me-landmark-list" class="me-list"></div>
-          <button type="button" class="me-sidebar-action hbtn" id="me-landmarks-import">${sidebarAction('import', 'Import Landmarks')}</button>
+          <div class="me-actions me-landmark-actions">
+            <button type="button" class="me-sidebar-action hbtn" id="me-landmarks-open">${sidebarAction('open', 'Open Landmarks')}</button>
+            <button type="button" class="me-sidebar-action hbtn" id="me-landmarks-import">${sidebarAction('import', 'Import Landmarks')}</button>
+          </div>
         </details>
         <details class="me-card me-disclosure" id="me-format-panel" open>
           ${sectionSummary('format', 'Format Editor')}
@@ -267,12 +270,17 @@
   const defaultFormat = {version: '1.0', format: {
     number: 'int', x: 'float', y: 'float', angle_radians: 'float', rotate: 'float', stop: 'bool',
     e_stop: 'bool', wait_time: 'float', change_map: 'string', threshold: 'float', initial_pose: 'pose',
-    speech: 'string', person_area: 'bool', manual: 'bool',
+    speech: 'string', person_area: 'bool', manual: 'bool', navigation_mode: 'string',
   }};
   const poseKeys = new Set(['number', 'x', 'y', 'angle_radians', 'angle_degrees']);
   const actionDefaults = {rotate: 0, stop: false, wait_time: 0, change_map: '',
     threshold: -1, initial_pose: null, speech: '', person_area: false, manual: false};
   const actionHelp = {
+    navigation_mode: {
+      description: 'WPに到達したら指定の走行モードを適用します。指定と現在のモードが同じときも設定を再適用し、完了後に次のWPへ進みます。到達距離は通常0.5 mで、thresholdを指定すると変更できます。',
+      example: 'navigation_mode: wait_normal',
+      usage: '坂の手前で「待機優先（wait_normal）」、坂の先で「通常（normal）」を設定します。',
+    },
     change_map: {
       description: '到達時に地図を切り替えます。切替先と同名・同じ相対階層のウェイポイントYAMLがあれば、そのルートを読み込み、先頭WPで初期位置を設定します。通常は先頭WPの向きも使います。「現在の向きを維持」を有効にすると、切替前の向きを引き継ぎます。',
       example: 'change_map: 15F-1126-2',
@@ -305,9 +313,9 @@
       usage: '坂の境目の直後に置いた通過WPで、手前から次のWPに切り替わるのを防ぎます。',
     },
     speech: {
-      description: '到達時に入力した文章を1回だけ音声用トピックへ送ります。SiriusFaceなどの音声連携が受け取ると読み上げます。',
-      example: 'speech: "こちらで少々お待ちください"',
-      usage: '受付の前に着いたときに、案内を読み上げます。',
+      description: '到達時にSiriusFaceがセリフを読み上げます。「表情タグを挿入」で、セリフの途中にも表情や演出を入れられます。',
+      example: 'speech: "[happy][sparkle]到着したのだ！"',
+      usage: 'タグを入れた位置で表情や演出が変わります。',
     },
     person_area: {
       description: '人物探索エリアへの到達を通知し、明示的な再開指示まで走行を停止します。',
@@ -366,6 +374,28 @@
     const payload = await response.json();
     if (!response.ok) throw Error(payload.error === 'auth' ? 'Sign in to continue.' : payload.error || 'Could not open the file.');
     return payload;
+  }
+
+  let navigationModeOptions;
+  async function loadNavigationModeOptions(select, currentMode) {
+    try {
+      navigationModeOptions ??= get('/api/navigation_modes').then(({modes}) => {
+        if (!modes?.length) throw Error('走行モード一覧を取得できません。');
+        return modes;
+      }).catch(error => { navigationModeOptions = null; throw error; });
+      const modes = await navigationModeOptions;
+      if (!select.isConnected) return;
+      const options = [new Option('設定なし', ''),
+        ...modes.map(({mode, label}) => new Option(`${label} (${mode})`, mode))];
+      if (currentMode && !modes.some(mode => mode.mode === currentMode)) {
+        options.push(new Option(`${currentMode}（未対応）`, currentMode));
+      }
+      select.replaceChildren(...options);
+      select.value = currentMode || '';
+      select.disabled = false;
+    } catch {
+      if (select.isConnected) select.after(node('small', '走行モード一覧を取得できません。', 'me-hint'));
+    }
   }
 
   async function post(endpoint, body) {
@@ -441,7 +471,7 @@
 
   function field(container, label, value, change, options = {}) {
     const wrapper = options.help ? node('div', '', 'me-action-field') : node('label');
-    const input = node(options.type === 'bool' ? 'select' : 'input');
+    const input = node(options.type === 'bool' || options.choices ? 'select' : 'input');
     if (options.help) {
       input.id = 'me-action-input-' + options.key;
       const title = node('label', label);
@@ -450,7 +480,7 @@
     } else {
       wrapper.append(node('span', label));
     }
-    if (options.type === 'bool') {
+    if (options.type === 'bool' || options.choices) {
       const choices = options.choices || [['', options.typeHint || 'Unset'], ['true', 'true'], ['false', 'false']];
       for (const [key, title] of choices) {
         const option = node('option', title);
@@ -546,7 +576,8 @@
       summary.append(details, node('h3', 'Arrival Actions'));
       const actions = node('dl', '', 'me-summary-list');
       for (const [key, value] of waypointActions(waypoint)) {
-        const label = key === 'e_stop' ? '電子緊急停止 (e_stop)' : key;
+        const label = key === 'navigation_mode' ? '走行モード切り替え' :
+          key === 'e_stop' ? '電子緊急停止 (e_stop)' : key;
         const display = key === 'e_stop' ? (value ? 'ON' : 'OFF') :
           typeof value === 'object' ? JSON.stringify(value) : String(value);
         actions.append(node('dt', label), node('dd', display));
@@ -579,6 +610,11 @@
       key: 'e_stop', type: 'bool', optional: true, help: true,
       choices: [['', '変更しない'], ['true', 'ON'], ['false', 'OFF（現在ONの場合）']],
     });
+    const navigationMode = field(actions, '走行モード切り替え', draft.navigation_mode, value => bind('navigation_mode', value), {
+      key: 'navigation_mode', optional: true, help: true, disabled: true,
+      choices: [['', '設定なし'], ...(draft.navigation_mode ? [[draft.navigation_mode, draft.navigation_mode]] : [])],
+    });
+    loadNavigationModeOptions(navigationMode, draft.navigation_mode);
     const checkbox = (container, id, label, checked, change) => {
       const wrapper = node('label', '', 'me-checkbox');
       const input = node('input');
@@ -591,7 +627,7 @@
     };
     const format = Object.entries({change_map: 'string', ...state.format.format});
     for (const [key, type] of format) {
-      if (poseKeys.has(key) || key === 'initial_pose' || key === 'e_stop') continue;
+      if (poseKeys.has(key) || ['initial_pose', 'e_stop', 'navigation_mode'].includes(key)) continue;
       const numeric = type === 'int' || type === 'float';
       const value = draft[key];
       const mapChange = key === 'change_map';
@@ -601,6 +637,13 @@
         type === 'pose' && value != null ? JSON.stringify(value) : value, item => bind(key, item),
         {type: numeric ? 'number' : type === 'bool' ? 'bool' : 'text', key, optional: true, integer: type === 'int',
           typeHint: type, json: type === 'pose', help: true, disabled: mapChange && draft.initial_pose != null && !positionOnly});
+      if (key === 'speech') {
+        const insert = node('button', '＋ 表情タグを挿入', 'hbtn me-speech-tag-trigger');
+        insert.type = 'button';
+        insert.setAttribute('aria-haspopup', 'dialog');
+        insert.onclick = () => editSpeechTag(input);
+        input.after(insert);
+      }
       if (mapChange) {
         const choose = node('button', 'Choose Map', 'hbtn');
         choose.type = 'button';
@@ -1808,9 +1851,8 @@
     return {format_version: '1.0', map: {image: basename(image), resolution, origin}, landmarks: state.landmarks};
   }
 
-  function importLandmarks(text) {
+  function importLandmarksData(data, sourcePath = '', announce = true) {
     if (!state.map) throw Error('Open the landmark map first.');
-    const data = JSON.parse(text);
     if (!Array.isArray(data?.landmarks) || data.landmarks.length > 1000) throw Error('Expected a landmarks array (up to 1,000).');
     if (data.map && (data.map.resolution != null && Math.abs(data.map.resolution - state.map.resolution) > 1e-6 ||
         data.map.origin != null && (!Array.isArray(data.map.origin) || data.map.origin.length !== 3 ||
@@ -1831,7 +1873,30 @@
     });
     edit(() => { state.landmarks = landmarks; });
     state.savedLandmarks = landmarks;
-    status('Imported ' + landmarks.length + ' landmarks.');
+    if (announce) status(sourcePath ? 'Loaded ' + landmarks.length + ' landmarks from ' + basename(sourcePath) + '.' : 'Imported ' + landmarks.length + ' landmarks.');
+    return landmarks.length;
+  }
+
+  function importLandmarks(text) {
+    return importLandmarksData(JSON.parse(text));
+  }
+
+  async function openAssociatedLandmarks(quiet = false) {
+    if (!state.rasters.map || !state.map) {
+      if (!quiet) status('Open a base map first.', true);
+      return 0;
+    }
+    try {
+      const data = await get('/api/map-editor/landmarks', state.map.path);
+      if (!data.exists) {
+        if (!quiet) status('No ' + basename(state.map.path).replace(/\.ya?ml$/i, '') + '.landmarks.json beside this map.', true);
+        return 0;
+      }
+      return importLandmarksData(data.document, data.path, !quiet);
+    } catch (error) {
+      if (!quiet) status(error.message, true);
+      return 0;
+    }
   }
 
   const fileInput = node('input');
@@ -1923,6 +1988,144 @@
   actionHelpDialog.append(closeActionHelp);
   document.body.append(actionHelpDialog);
 
+  const speechTagDialog = node('dialog', '', 'me-dialog me-speech-tags');
+  speechTagDialog.setAttribute('aria-labelledby', 'me-speech-tags-title');
+  document.body.append(speechTagDialog);
+  let speechTagsPromise;
+
+  function tagSelect(choices) {
+    const select = node('select');
+    for (const [value, label] of choices) {
+      const option = node('option', label);
+      option.value = value;
+      select.append(option);
+    }
+    return select;
+  }
+
+  function tagField(label, input) {
+    const field = node('label', label);
+    field.append(input);
+    return field;
+  }
+
+  function speechTagParameters(kind, directions, container, update) {
+    const duringSpeech = ['', '発話中'];
+    const hold = ['hold', '維持'];
+    const timed = ['duration', '秒数を指定'];
+    const strength = ['strength', '強さを指定'];
+    const modes = {
+      expression: [duringSpeech, timed, hold],
+      battery: [['', '表示を維持'], timed, ['toggle', '表示を切り替え']],
+      sparkle: [duringSpeech, strength, timed, hold],
+      blush: [['', '頬の赤みを維持（強さ0.5）'], timed],
+      look: [...Object.entries(directions), ['coordinates', '座標を指定']],
+    };
+    const values = node('div', '', 'me-speech-tag-values');
+    const mode = modes[kind] ? tagSelect(modes[kind]) : null;
+    const number = (label, value, min, max, step = 'any') => {
+      const field = node('input');
+      field.type = 'number';
+      field.required = true;
+      field.step = step;
+      if (min !== undefined) field.min = String(min);
+      if (max !== undefined) field.max = String(max);
+      field.value = String(value);
+      values.append(tagField(label, field));
+      return field;
+    };
+    let parameter;
+    function render() {
+      values.replaceChildren();
+      if (kind === 'humor') {
+        const amount = number('ユーモア（0〜1）', 0.5, 0, 1, '0.01');
+        parameter = () => String(amount.valueAsNumber);
+      } else if (mode?.value === 'coordinates') {
+        const x = number('X', 960, 0, 1920);
+        const y = number('Y', 540, 0, 1080);
+        parameter = () => x.valueAsNumber + ',' + y.valueAsNumber;
+      } else if (mode?.value === 'duration') {
+        const seconds = number('秒数', 3, kind === 'sparkle' ? 1.1 : 0.1, undefined, '0.1');
+        parameter = () => String(seconds.valueAsNumber);
+      } else if (mode?.value === 'strength') {
+        const amount = number('強さ（0〜1）', 0.8, 0, 1, '0.01');
+        parameter = () => String(amount.valueAsNumber);
+      } else {
+        parameter = () => mode?.value || '';
+      }
+    }
+    container.replaceChildren(...(mode ? [tagField(kind === 'look' ? '方向' : '適用方法', mode)] : []), values);
+    if (mode) mode.onchange = () => { render(); update(); };
+    values.oninput = update;
+    render();
+    return () => parameter();
+  }
+
+  async function editSpeechTag(input) {
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const title = node('h2', '表情タグを挿入');
+    title.id = 'me-speech-tags-title';
+    const feedback = node('p', 'タグを取得しています…');
+    feedback.setAttribute('role', 'status');
+    const close = closeButton(speechTagDialog);
+    close.textContent = '閉じる';
+    speechTagDialog.replaceChildren(title, feedback, close);
+    speechTagDialog.showModal();
+    try {
+      speechTagsPromise ??= get('/api/map-editor/speech-tags').catch(error => { speechTagsPromise = null; throw error; });
+      const {groups, directions} = await speechTagsPromise;
+      if (!speechTagDialog.open || !input.isConnected) return;
+      const selection = node('select');
+      const kinds = new Map();
+      for (const {label, tags} of groups) {
+        const group = node('optgroup');
+        group.label = label;
+        for (const {tag, label: name, kind} of tags) {
+          const option = node('option', name + ' [' + tag + ']');
+          option.value = tag;
+          group.append(option);
+          kinds.set(tag, kind);
+        }
+        selection.append(group);
+      }
+      selection.value = 'happy';
+      const parameters = node('div', '', 'me-speech-tag-parameters');
+      const preview = node('output');
+      preview.setAttribute('aria-label', '挿入するタグ');
+      const form = node('form');
+      const actions = node('div', '', 'me-actions');
+      const insert = node('button', '挿入', 'hbtn');
+      insert.type = 'submit';
+      actions.append(insert, close);
+      let parameter = () => '';
+      function tagText() {
+        const value = parameter();
+        return '[' + selection.value + (value ? ':' + value : '') + ']';
+      }
+      function update() { preview.textContent = tagText(); }
+      function render() {
+        parameter = speechTagParameters(kinds.get(selection.value), directions, parameters, update);
+        update();
+      }
+      selection.onchange = render;
+      form.onsubmit = event => {
+        event.preventDefault();
+        if (!input.isConnected) return speechTagDialog.close();
+        input.setRangeText(tagText(), start, end, 'end');
+        input.dispatchEvent(new Event('change', {bubbles: true}));
+        speechTagDialog.close();
+        input.focus({preventScroll: true});
+      };
+      form.append(tagField('タグ', selection), parameters, preview, actions);
+      speechTagDialog.replaceChildren(title, form);
+      render();
+      selection.focus();
+    } catch {
+      feedback.textContent = '表情タグの一覧を取得できませんでした。';
+    }
+  }
+
   async function loadMapAssets(path, expectedLayer) {
     const map = await get('/api/map-editor/map', path);
     const layer = map.semantic ? 'semantic' : 'map';
@@ -2001,8 +2204,9 @@
       else el('me-layer-panel').open = true;
       fit();
       render();
+      const autoLoaded = layer === 'map' && !state.landmarks.length ? await openAssociatedLandmarks(true) : 0;
       recordRecent({[layer]: map.semantic?.palette_path || map.path});
-      status(warning, Boolean(warning));
+      status(warning || (autoLoaded ? 'Loaded ' + autoLoaded + ' landmarks from ' + basename(map.path).replace(/\.ya?ml$/i, '') + '.landmarks.json.' : ''), Boolean(warning));
       return true;
     } catch (error) {
       if (request === mapRequest) {
@@ -3317,6 +3521,10 @@
     save.showModal();
     setExportName();
     form.elements.name.select();
+  };
+  el('me-landmarks-open').onclick = async () => {
+    if (landmarksDirty() && !confirm('Replace unsaved landmarks?')) return;
+    await openAssociatedLandmarks(false);
   };
   el('me-landmarks-import').onclick = () => {
     if (landmarksDirty() && !confirm('Replace unsaved landmarks?')) return;

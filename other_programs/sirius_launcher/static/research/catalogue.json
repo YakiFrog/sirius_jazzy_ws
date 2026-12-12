@@ -55,7 +55,8 @@
     "turn-rotation-shim-20261203": "{home}/experiment_records/turn-rotation-shim-20261203/web",
     "nuc-turn-bag-20261203": "{home}/experiment_records/nuc-turn-bag-20261203/web",
     "sim-az-accel-20261203": "{home}/experiment_records/sim-az-accel-20261203/web",
-    "nuc-autonomous-20261204": "{home}/experiment_records/turn-normal-shim-20261204/real-121412/web"
+    "nuc-autonomous-20261204": "{home}/experiment_records/turn-normal-shim-20261204/real-121412/web",
+    "right-wheel-idle-20261209": "{home}/experiment_records/right-wheel-idle-20261209/web"
   },
   "aliases": {
     "/shadow_map/": "shadow-map"
@@ -1677,6 +1678,83 @@
         }
       ],
       "thumbnail": "/static/research/thumbnails/yellow-tracking.webp"
+    },
+    {
+      "id": "right-wheel-idle-20261209",
+      "date": "2026-12-09",
+      "published_at": "2026-12-09T19:05:00+09:00",
+      "category": "motion",
+      "featured": false,
+      "title": "右輪が停止後に初動しない現象: 動画とMDテレメトリ",
+      "summary": "長時間アイドル後の前進指令で右輪だけが回り出さず、ギギギギという音が出る。左右の目標速度・実速度・PWM・電流・RPMをBAGから比較し、動画で左右の動きを確認できる形にした。右RPMは一定方向の指令中に正負反転し、右の車輪速度は最大約0.018 m/sに留まった。",
+      "status": "動画・新旧BAG解析済み",
+      "bundle": "right-wheel-idle-20261209",
+      "page": "index.html",
+      "image": "wheel-poster.jpg",
+      "recording": "right_wheel_idle_20261209_132517 / rosbag_20261205_203040",
+      "metrics": [
+        {
+          "label": "再現区間",
+          "value": "新4 / 旧10"
+        },
+        {
+          "label": "右実速度",
+          "value": "最大0.018 m/s"
+        },
+        {
+          "label": "動画",
+          "value": "8.3〜11.4秒"
+        },
+        {
+          "label": "右PWM",
+          "value": "最大約146"
+        }
+      ],
+      "findings": [
+        "左右目標0.10 m/sに対し、左実速度は中央約0.083〜0.094 m/s、右は最大約0.018 m/s。",
+        "右CH1のPWMと電流は出ており、右だけ電流制限に入る区間がある。",
+        "一定方向の指令中に右RPMが正負反転し、CB由来の右速度が相殺される。",
+        "閉ループ無効の開ループ試験でも再現したため、PIDだけが原因ではない。",
+        "長い停止後だけ悪化し、一度回ると継続する点は、停止時のローター角度に依存する始動トルク・転流・位置検出の不安定さと整合する。"
+      ],
+      "limits": [
+        "動画とBAGは同時記録ではない。動画は見た目と音、BAGは数値の証拠として分けて扱う。",
+        "BSとCBは同じモーター内蔵の位置センサー系由来で、独立した2本の実測ではない。",
+        "モーター型式・内蔵センサー種別・相波形は未確認。",
+        "位置センサー単独とは断定できず、実際のローター往復、相線、ギヤ/カプラ、MD CH1も候補に残る。"
+      ],
+      "evidence": [
+        {
+          "label": "左右拡大動画",
+          "bundle": "right-wheel-idle-20261209",
+          "path": "wheel-zoom.mp4"
+        },
+        {
+          "label": "0.5倍速動画",
+          "bundle": "right-wheel-idle-20261209",
+          "path": "wheel-slow.mp4"
+        },
+        {
+          "label": "速度・PWM・電流グラフ",
+          "bundle": "right-wheel-idle-20261209",
+          "path": "startup-comparison.png"
+        },
+        {
+          "label": "全14区間の集計CSV",
+          "bundle": "right-wheel-idle-20261209",
+          "path": "stall-intervals.csv"
+        },
+        {
+          "label": "時系列サンプルCSV",
+          "bundle": "right-wheel-idle-20261209",
+          "path": "stall-samples.csv"
+        },
+        {
+          "label": "解析レポート",
+          "bundle": "right-wheel-idle-20261209",
+          "path": "ANALYSIS.md"
+        }
+      ]
     }
   ]
 }

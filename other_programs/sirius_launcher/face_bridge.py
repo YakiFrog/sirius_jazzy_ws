@@ -5,7 +5,6 @@ import json
 import math
 import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import signal
@@ -20,17 +19,13 @@ from flask import Blueprint, Response, jsonify, request
 from fullscreen_workspace import ensure_fullscreen
 from launcher_windows import launcher_windows
 import automatic_speech
+from automatic_speech import VOICE_DEFAULTS
 import speech_state
 
 EXPRESSIONS = {'normal', 'happy', 'angry', 'sad', 'surprised', 'cat', 'wink', 'pien',
                'sleeping', 'battery', 'failure', 'hurt'}
 SPEECH_LIMIT = 140
 SPEECH_PRESET_LIMIT = 50
-VOICE_DEFAULT_STYLE_ID = 54
-VOICE_DEFAULTS = {'style_id': VOICE_DEFAULT_STYLE_ID, 'speed': 1.05,
-                  'pitch': 0.0, 'intonation': 1.3, 'volume': 1.0}
-VOICE_RANGES = {'speed': (0.5, 2.0), 'pitch': (-0.15, 0.15),
-                'intonation': (0.0, 2.0), 'volume': (0.0, 2.0)}
 GAZE = {'center': (.5, .5), 'left': (.15, .5), 'right': (.85, .5),
         'up': (.5, .15), 'down': (.5, .85)}
 
@@ -62,29 +57,7 @@ class FaceBridge:
             os.environ.get('SIRIUS_FACE_SPEECH_SETTINGS')
             or self.home/'.config/sirius/face_speech_settings.json')
 
-    @staticmethod
-    def normalize_voice(value=None):
-        source = value if isinstance(value, dict) else {}
-        voice = {}
-        m = re.fullmatch(r'[+]?\d+', str(source.get('style_id', VOICE_DEFAULT_STYLE_ID)).strip())
-        if m is None:
-            raise ValueError('モデルを一覧から選んでください')
-        style_id = int(m.group(0))
-        if not 0 <= style_id <= 1000000:
-            raise ValueError('モデルが不正です')
-        voice['style_id'] = style_id
-        for key, default in VOICE_DEFAULTS.items():
-            if key == 'style_id':
-                continue
-            try:
-                number = float(source.get(key, default))
-            except (TypeError, ValueError):
-                raise ValueError(f'{key}の音声設定が不正です')
-            low, high = VOICE_RANGES[key]
-            if not math.isfinite(number) or not low <= number <= high:
-                raise ValueError(f'{key}は{low}〜{high}で指定してください')
-            voice[key] = round(number, 3)
-        return voice
+    normalize_voice = staticmethod(automatic_speech.normalize_voice)
 
     @staticmethod
     def speech_text(value):
@@ -768,7 +741,8 @@ def register_face(app, auth_ok, bridge=None):
             return jsonify(error='auth'), 401
         if request.method == 'GET':
             response = jsonify(lines=automatic_speech.lines_for_editor(),
-                               expressions=automatic_speech.EXPRESSIONS)
+                               expressions=automatic_speech.EXPRESSIONS,
+                               voice_defaults=VOICE_DEFAULTS, voice_ranges=automatic_speech.VOICE_RANGES)
             response.headers['Cache-Control'] = 'no-store'
             return response
         data = request.get_json(silent=True)
@@ -777,21 +751,34 @@ def register_face(app, auth_ok, bridge=None):
         key = data['key']
         try:
             if request.method == 'PATCH':
-                if 'text' not in data:
-                    raise ValueError('セリフを入力してください')
-                automatic_speech.save_line(key, data['text'], conditions=data.get('conditions'),
-                                           reset_conditions=data.get('reset_conditions') is True)
+                if 'text' not in data and 'enabled' not in data:
+                    raise ValueError('セリフまたは読み上げ設定を入力してください')
+                automatic_speech.save_line(
+                    key, data.get('text'), conditions=data.get('conditions'),
+                    reset_conditions=data.get('reset_conditions') is True,
+                    enabled=data.get('enabled') if 'enabled' in data else None,
+                    voice=data.get('voice'),
+                    reset_voice=('voice' in data and data['voice'] is None) or data.get('reset_conditions') is True)
                 return jsonify(automatic_speech.line_for_editor(key))
             if data.get('preview') is True:
                 text = automatic_speech.validate_template(key, data.get('text'))
                 text = automatic_speech.render_line(key, preview=text)
+                voice = data.get('voice') if 'voice' in data else automatic_speech.voice_for_line(key)
+                if voice is not None:
+                    if not isinstance(voice, dict):
+                        raise ValueError('音声設定が不正です')
+                    voice = automatic_speech.normalize_voice(voice)
+                if data.get('destination') == 'browser':
+                    audio = bridge.preview_audio(automatic_speech.TAG.sub('', text).strip(), voice)
+                    return Response(audio, mimetype='audio/wav', headers={'Cache-Control': 'no-store'})
             elif key in {'planner_fault', 'navigation_fault'}:
                 # Older open tabs may still report navigation faults. The
                 # server-side monitor owns these automatic announcements.
                 return jsonify(ok=True, skipped=True)
             else:
                 raise ValueError('発話条件を一覧から選んでください')
-            return jsonify(bridge.rpc({'action': 'automatic_speak', 'text': text}))
+            return jsonify(bridge.rpc({'action': 'automatic_speak', 'text': text, 'voice': voice}) if voice is not None
+                           else bridge.rpc({'action': 'automatic_speak', 'text': text}))
         except ValueError as error:
             return jsonify(error=str(error)), 400
         except (FaceError, OSError) as error:

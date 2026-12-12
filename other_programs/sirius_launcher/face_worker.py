@@ -5,8 +5,9 @@ from pathlib import Path
 import re
 import sys
 import time
-from automatic_speech import validate_text
+from automatic_speech import validate_text, with_voice
 import speech_state
+from waypoint_speech_tags import normalize_speech as normalize_waypoint_speech
 
 
 def wait_for_playback(timeout=20.0):
@@ -45,29 +46,25 @@ def call(root, data):
     from google.protobuf.empty_pb2 import Empty
 
     action = data['action']
-    target = '127.0.0.1:50052' if action in {'speak', 'automatic_speak', 'instruction'} else '127.0.0.1:50051'
+    target = '127.0.0.1:50052' if action in {'speak', 'automatic_speak', 'waypoint_speak', 'instruction'} else '127.0.0.1:50051'
     with grpc.insecure_channel(target) as channel:
-        if action in {'speak', 'automatic_speak'}:
+        if action in {'speak', 'automatic_speak', 'waypoint_speak'}:
             text = data['text']
             # Plain speech must never route commands; instruction actions add the
             # [llm]/[nav] prefix explicitly below.
             if action == 'automatic_speak':
                 text = validate_text(text)
+            elif action == 'waypoint_speak':
+                text = normalize_waypoint_speech(text)
+                if not text:
+                    raise ValueError('読み上げるセリフや表情タグを入力してください。')
+                services.PythonControlServiceStub(channel).Speak(
+                    messages.SpeakRequest(text=text), timeout=2.5)
+                return {'ok': True}
             elif '[' in text or ']' in text:
                 raise ValueError('読み上げには制御タグを使えません')
-            if action in {'speak', 'automatic_speak'} and isinstance(data.get('voice'), dict):
-                voice = data['voice']
-                allowed = ('style_id', 'speed', 'pitch', 'intonation', 'volume')
-                values = []
-                for key in allowed:
-                    if key not in voice:
-                        continue
-                    if key == 'style_id':
-                        values.append(f'style_id={int(voice[key])}')
-                    else:
-                        values.append(f'{key}={float(voice[key]):.2f}')
-                if values:
-                    text = '[voice:' + ','.join(values) + ']' + text
+            if isinstance(data.get('voice'), dict):
+                text = with_voice(text, data['voice'])
             elif action == 'speak' and data.get('speed') is not None:
                 speed = float(data['speed'])
                 text = f'[speed={speed:.2f}]' + text

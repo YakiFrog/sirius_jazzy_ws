@@ -86,3 +86,54 @@
 - 対象: `other_programs/sirius_launcher/launcher.html`
 - 理由: 添付の走行確認（軽量）レイアウトを標準にした。標準を選択済みのブラウザーにも一度読み込ませ、個別に選んだ保存済みレイアウトは保持する。
 - 確認: 配信中の標準レイアウトが添付JSONと一致し、ブラウザーが3Dビューへ新しい標準レイアウトを渡すことを確認。Launcherと走行プログラムを再起動せず反映した。
+
+## 2026-12-08 | 3Dの走行確認レイアウトをgoal_pose・Plan設定版に更新
+- 対象: `other_programs/sirius_launcher/sirius_visualization_layout.json`
+- 対象: `other_programs/sirius_launcher/sirius_visualization_layouts/navigation-low-bandwidth.json`
+- 対象: `other_programs/sirius_launcher/static/visualization.js`
+- 対象: `other_programs/sirius_launcher/launcher.html`
+- 理由: 新しい添付のImage・3Dレイアウトとgoal_poseおよびPlan設定を既定と保存済みの走行確認レイアウトに反映した。
+- 確認: PC・NUCの既定配信に /goal_pose と /plan の添付設定が入っていることを確認。
+
+## 2026-12-08 | 走行時の自動読み上げにブラウザー試聴と条件別音声設定を追加
+- 対象: `other_programs/sirius_launcher/automatic_speech.py`
+- 対象: `other_programs/sirius_launcher/face_bridge.py`
+- 対象: `other_programs/sirius_launcher/face_worker.py`
+- 対象: `other_programs/sirius_launcher/navigation_monitor.py`
+- 対象: `other_programs/sirius_launcher/navigation_speech_output.py`
+- 対象: `other_programs/sirius_launcher/static/navigation_diagnostics.js`
+- 対象: `other_programs/sirius_launcher/static/navigation_diagnostics.css`
+- 対象: `other_programs/sirius_launcher/launcher.html`
+- 対象: `src/sirius/sirius_navigation/sirius_navigation/dialogue/face_client.py`
+- 理由: 条件ごとにモデル・速度・ピッチ・抑揚・音量を保存し、編集中のセリフをブラウザーで再生できるようにした。故障表情の failure を選択肢に追加した。face_client.pyはインストール済みのPythonにも反映した。
+- 確認: NUCのブラウザーで実際のWAVを読み込み、個別音声設定の保存と既定への復帰を隔離ファイルで検証した。Webサーバー更新前後で稼働中17プログラムのPIDが一致。既存テストは37件合格、自由読み上げプリセットの戻り値に関する1件は変更前から不一致。
+
+
+## 2026-12-11 | 右車輪の初動をRoboteq直接シリアルで記録
+- 対象: `other_programs/roboteq_identification/serial_cold_start.py`
+- 理由: 右車輪の始動不良について、ROS側の速度補正を外した状態で、Roboteqが返す電流・PWM・Hall信号・内部センサーカウントを時系列で確認できるようにした。
+- 確認: PCでPython構文を確認。NUCで静止ログと浮かせた車輪の2秒間の始動ログを取得し、両輪の出力・RPMがゼロに戻ることを確認した。センサー上、右輪の停滞は再現せず、目視・接地・同条件のROS比較は未確認。
+
+
+## 2026-12-11 | RoboteqでROS送信波形を直接再生
+- 対象: `other_programs/roboteq_identification/serial_cold_start.py`
+- 理由: 始動時の右輪の遅れが、ROSが実際に送信した指令波形だけで再現するかを確認する。時刻付き左右指令の再生と、目視の合図まで静止状態で待つ処理を追加した。
+- 確認: ROSBAGの診断から100組を抽出し、NUCの直接通信で値・順序一致と最大時刻誤差約1.1 ms、末尾で両輪停止を確認した。休止時間と停止角度を揃えた反復は未実施。
+
+## 2026-12-12 | NUCにMap EditorとWP到達アクションの3件を反映
+- 対象: `bash/startup_bash/change_nav_mode_fast.py`
+- 対象: `other_programs/sirius_launcher/launcher.html`
+- 対象: `other_programs/sirius_launcher/map_editor.py`
+- 対象: `other_programs/sirius_launcher/face_worker.py`
+- 対象: `other_programs/sirius_launcher/static/map_editor.css`
+- 対象: `other_programs/sirius_launcher/static/map_editor.js`
+- 対象: `other_programs/sirius_launcher/static/terminal_monitor.js`
+- 対象: `other_programs/sirius_launcher/waypoint_speech_tags.py`
+- 対象: `other_programs/sirius_launcher/web_server.py`
+- 対象: `other_programs/sirius_launcher/tests/test_map_editor.py`
+- 対象: `src/sirius/sirius_navigation/sirius_navigation/move_goal.py`
+- 対象: `src/sirius/sirius_navigation/sirius_navigation/waypoint_speech.py`
+- 対象: `src/sirius/sirius_navigation/sirius_navigation/waypoint_speech_tags.py`
+- 対象: `src/sirius/sirius_navigation/test/test_move_goal_normal_arrival.py`
+- 理由: PCで作成した地図切り替え時の向き維持設定の読み書き、日本語の検証メッセージ、speech表情タグ、WP到達時の走行モード適用を取り込んだ。NUCのランドマーク読み込み、Nav2ゴール再送、既存の条件別音声・字幕処理を維持した。
+- 確認: NUCのWebで1128-atc-02の95点とWP98の設定を確認。幅1280px・390pxで表情タグ挿入とモード選択を操作した。NUCの隔離ROS環境で同じwait_normalの再適用とnormalへの切替後の次ゴールを確認し、pytest 65件に合格。Web更新前後で既存18プロセスのPIDが一致。実機走行・実音声は未検証。反映前ファイルは ~/sirius_trials/waypoint-actions-20261212.2E1MuA/backup に保存した。

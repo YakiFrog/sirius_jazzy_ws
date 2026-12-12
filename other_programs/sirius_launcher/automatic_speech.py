@@ -7,10 +7,60 @@ import re
 import tempfile
 import threading
 
-EXPRESSIONS = ('normal', 'happy', 'angry', 'sad', 'surprised', 'cat', 'wink', 'pien', 'sleeping')
+EXPRESSIONS = ('normal', 'happy', 'angry', 'sad', 'surprised', 'cat', 'wink', 'pien', 'sleeping', 'failure')
 TAG = re.compile(r'\[([^\[\]]+)\]')
 VARIABLE = re.compile(r'\{([a-z_]+)\}')
 WRITE_LOCK = threading.Lock()
+
+VOICE_DEFAULT_STYLE_ID = 54
+VOICE_DEFAULTS = {'style_id': VOICE_DEFAULT_STYLE_ID, 'speed': 1.05,
+                  'pitch': 0.0, 'intonation': 1.3, 'volume': 1.0}
+VOICE_RANGES = {'speed': (0.5, 2.0), 'pitch': (-0.15, 0.15),
+                'intonation': (0.0, 2.0), 'volume': (0.0, 2.0)}
+
+def normalize_voice(value=None):
+    source = value if isinstance(value, dict) else {}
+    voice = {}
+    m = re.fullmatch(r'[+]?\d+', str(source.get('style_id', VOICE_DEFAULT_STYLE_ID)).strip())
+    if m is None:
+        raise ValueError('モデルを一覧から選んでください')
+    style_id = int(m.group(0))
+    if not 0 <= style_id <= 1000000:
+        raise ValueError('モデルが不正です')
+    voice['style_id'] = style_id
+    for key, default in VOICE_DEFAULTS.items():
+        if key == 'style_id':
+            continue
+        try:
+            number = float(source.get(key, default))
+        except (TypeError, ValueError):
+            raise ValueError(f'{key}の音声設定が不正です')
+        low, high = VOICE_RANGES[key]
+        if not math.isfinite(number) or not low <= number <= high:
+            raise ValueError(f'{key}は{low}〜{high}で指定してください')
+        voice[key] = round(number, 3)
+    return voice
+
+def with_voice(text, voice):
+    if voice is None:
+        return text
+    settings = normalize_voice(voice)
+    fields = [f"style_id={settings.pop('style_id')}"]
+    fields.extend(f'{key}={value:.2f}' for key, value in settings.items())
+    return '[voice:' + ','.join(fields) + ']' + text
+
+
+def voice_for_line(key, saved=None):
+    saved = read_settings() if saved is None else saved
+    table = saved.get('_voices')
+    voice = table.get(key) if isinstance(table, dict) else None
+    if not isinstance(voice, dict):
+        return None
+    try:
+        return normalize_voice(voice)
+    except ValueError:
+        return None
+
 
 LINES = {
     'mppi_blocked': ('障害物で進めない', '[sad]{direction}に障害物があって進めないのだ。'),
@@ -22,6 +72,10 @@ LINES = {
     'mppi_please_move': ('長時間停止・周りをあけてほしい', '[pien]周りをあけてほしいのだ。'),
     'mppi_detour': ('障害物を大きくよける', '障害物をよけて進むのだ。'),
     'nav_backup': ('復旧で後退する', '進み直すため、少し後退するのだ。'),
+    'estop_electronic_on': ('電子非常停止 ON', '[surprised]電子非常停止がONになったのだ。'),
+    'estop_electronic_off': ('電子非常停止 OFF', '[happy]電子非常停止を解除したのだ。'),
+    'estop_physical_on': ('物理非常停止 ON', '[surprised]物理非常停止が押されたのだ。'),
+    'estop_physical_off': ('物理非常停止 OFF', '[happy]物理非常停止が解除されたのだ。'),
     'waitpath_wait': ('待機優先・障害物で停止', 'ごめんなさい。障害物があって進めないのだ。'),
     'waitpath_turn': ('待機優先・旋回を確認', '障害物を避けるため、少し旋回するのだ。'),
     'planner_fault': ('経路生成の失敗・タイムアウト', '経路の生成に失敗したのだ。周囲と地図を確認するのだ。'),
@@ -136,11 +190,19 @@ def read_settings():
     return data if isinstance(data, dict) else {}
 
 
+def line_enabled(key, saved=None):
+    saved = read_settings() if saved is None else saved
+    disabled = saved.get('_disabled')
+    return not (isinstance(disabled, list) and key in disabled)
+
+
 def line_for_editor(key, saved=None):
     saved = read_settings() if saved is None else saved
     label, default = LINES[key]
     conditions = condition_values(key, saved)
     return {'key': key, 'label': label, 'text': saved.get(key, default),
+            'enabled': line_enabled(key, saved),
+            'voice': voice_for_line(key, saved),
             'default': default, 'variables': list(EXAMPLES.get(key, {})),
             'condition_help': CONDITION_HELP.get(key, ''),
             'conditions': [{'name': name, 'label': title, 'unit': unit, 'value': conditions[name],
@@ -153,12 +215,18 @@ def lines_for_editor():
     return [line_for_editor(key, saved) for key in LINES]
 
 
-def save_line(key, text, *, conditions=None, reset_conditions=False):
+def save_line(key, text, *, conditions=None, reset_conditions=False, enabled=None, voice=None, reset_voice=False):
     if key not in LINES:
         raise ValueError('発話条件を一覧から選んでください')
+    if enabled is not None and not isinstance(enabled, bool):
+        raise ValueError('読み上げのオン・オフを指定してください')
     if text is not None:
         render_line(key, preview=text)
         text = text.strip()
+    if voice is not None:
+        if not isinstance(voice, dict):
+            raise ValueError('音声設定が不正です')
+        voice = normalize_voice(voice)
     fields = CONDITIONS.get(key, {})
     if conditions is not None:
         if (not isinstance(conditions, dict) or conditions.keys() != fields.keys()
@@ -170,10 +238,21 @@ def save_line(key, text, *, conditions=None, reset_conditions=False):
     with WRITE_LOCK:
         path = settings_path()
         saved = read_settings()
-        if text is None:
-            saved.pop(key, None)
-        else:
+        if text is not None:
             saved[key] = text
+        elif enabled is None:
+            saved.pop(key, None)
+        if enabled is not None:
+            disabled = saved.get('_disabled')
+            disabled = [item for item in disabled if isinstance(item, str)] if isinstance(disabled, list) else []
+            if enabled:
+                disabled = [item for item in disabled if item != key]
+            elif key not in disabled:
+                disabled.append(key)
+            if disabled:
+                saved['_disabled'] = disabled
+            else:
+                saved.pop('_disabled', None)
         if fields and (conditions is not None or reset_conditions):
             table = saved.get('_conditions')
             table = table if isinstance(table, dict) else {}
@@ -182,6 +261,17 @@ def save_line(key, text, *, conditions=None, reset_conditions=False):
             else:
                 table[key] = conditions
             saved['_conditions'] = table
+        if voice is not None or reset_voice:
+            existing = saved.get('_voices')
+            voices = existing if isinstance(existing, dict) else {}
+            if reset_voice:
+                voices.pop(key, None)
+            else:
+                voices[key] = voice
+            if voices:
+                saved['_voices'] = voices
+            else:
+                saved.pop('_voices', None)
         path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         with tempfile.NamedTemporaryFile('w', encoding='utf-8', dir=path.parent,
                                          prefix='.automatic-speech-', delete=False) as stream:

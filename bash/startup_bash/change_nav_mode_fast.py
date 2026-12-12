@@ -2,6 +2,7 @@
 """Apply a named Sirius Nav2 mode from the command line."""
 
 import json
+import fcntl
 import os
 import sys
 import time
@@ -105,7 +106,7 @@ class ParameterSetter(Node):
             rclpy.spin_once(self, timeout_sec=0.05)
         return self.current_mode
 
-    def publish_mode(self, mode):
+    def publish_mode(self, mode, resend=True):
         selector = String(data=navigation_mode_controller(mode))
         status = String(data=mode)
         # The persistent nav_mode_state watcher also latches the selector for
@@ -116,8 +117,9 @@ class ParameterSetter(Node):
             rclpy.spin_once(self, timeout_sec=0.1)
         # A new BT/controller selection only takes effect for a newly accepted
         # goal. Ask nav2_goal_client to cancel and resend the current waypoint.
-        self.nav_control_pub.publish(String(data="resend"))
-        rclpy.spin_once(self, timeout_sec=0.1)
+        if resend:
+            self.nav_control_pub.publish(String(data="resend"))
+            rclpy.spin_once(self, timeout_sec=0.1)
 
     @staticmethod
     def build_parameter(name, value):
@@ -249,7 +251,7 @@ def main():
     )
     mode_args = [arg for arg in raw_args if not arg.startswith("--")]
     if len(mode_args) != 1:
-        emit_error("Usage: change_nav_mode_fast.py <mode> [--json] [--no-speech]")
+        emit_error("Usage: change_nav_mode_fast.py <mode> [--json] [--no-speech] [--no-resend]")
         return 1
 
     mode = normalize_navigation_mode(mode_args[0])
@@ -257,6 +259,23 @@ def main():
         emit_error(f"Mode '{mode_args[0]}' is not defined.")
         return 1
 
+    domain = int(os.environ.get("ROS_DOMAIN_ID") or "0")
+    state_dir = Path.home() / ".cache" / "sirius"
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        with (state_dir / f"nav-mode-{domain}.lock").open("a") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                emit_error("別の走行モード変更を適用中です")
+                return 1
+            return apply_mode(mode, speech_enabled, "--no-resend" not in raw_args)
+    except OSError as error:
+        emit_error(str(error))
+        return 1
+
+
+def apply_mode(mode, speech_enabled, resend):
     info = NAVIGATION_MODE_INFO[mode]
     presentation = NAVIGATION_MODE_PRESENTATION[mode]
     rclpy.init()
@@ -278,7 +297,7 @@ def main():
                     success = False
         if success:
             previous_mode = node.read_current_mode()
-            node.publish_mode(mode)
+            node.publish_mode(mode, resend=resend)
             write_confirmed_state(mode)
             if not speech_enabled:
                 audio = {"ok": True, "skipped": True, "reason": "disabled"}

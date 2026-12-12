@@ -702,6 +702,24 @@
   overflow-wrap: anywhere;
   font: 12px/1.5 ui-monospace, monospace;
 }
+.me-speech-tag-trigger { justify-self: start; min-height: 34px; color: var(--accent); }
+.me-speech-tags { width: min(380px, calc(100vw - 24px)); }
+.me-speech-tags form, .me-speech-tags label, .me-speech-tag-parameters {
+  display: grid;
+  gap: 6px;
+}
+.me-speech-tags form { gap: 12px; }
+.me-speech-tags label { font-size: 13px; }
+.me-speech-tag-values { display: flex; gap: 8px; }
+.me-speech-tag-values > label { flex: 1; min-width: 0; }
+.me-speech-tag-values:empty, .me-speech-tag-parameters:has(> :empty:only-child) { display: none; }
+.me-speech-tags output {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  font: 13px ui-monospace, monospace;
+}
 .me-dialog .me-actions {
   margin: 8px 0;
 }

@@ -84,10 +84,16 @@ class NavigationSpeech:
     PLEASE_MOVE = 'mppi_please_move'
     DETOUR = 'mppi_detour'
     BACKUP = 'nav_backup'
+    ESTOP_ELECTRONIC_ON = 'estop_electronic_on'
+    ESTOP_ELECTRONIC_OFF = 'estop_electronic_off'
+    ESTOP_PHYSICAL_ON = 'estop_physical_on'
+    ESTOP_PHYSICAL_OFF = 'estop_physical_off'
 
     def __init__(self, announce):
         self.announce = announce
         self.last = {}
+        self.electronic_estop = None
+        self.physical_estop = None
         self.last_direction = '周囲'
         self.route = None
         self.backup = None
@@ -124,8 +130,17 @@ class NavigationSpeech:
     def notify(self, key, now):
         self.speak(key, now)
 
-    def speak(self, key, now, **variables):
-        if now - self.last.get(key, -math.inf) < 15.:
+    def _update_estop(self, attribute, value, on_key, off_key, now):
+        if value is None:
+            return
+        previous = getattr(self, attribute)
+        setattr(self, attribute, value)
+        if previous is None or previous == value:
+            return
+        self.speak(on_key if value else off_key, now, cooldown=0.0)
+
+    def speak(self, key, now, *, cooldown=15., **variables):
+        if now - self.last.get(key, -math.inf) < cooldown:
             return False
         if self.announce(key, **variables) is False:
             return False
@@ -134,7 +149,12 @@ class NavigationSpeech:
 
     def poll(self, now, *, route, backup, inhibited, normal, scan_ok, zone, optimizer_failed,
              motion, final, safe, command, mppi_sample, geometry, scan=None, pose=None,
-             trajectory=None, goal_active=False, wheel_pose=None, pos_cmd=None):
+             trajectory=None, goal_active=False, wheel_pose=None, pos_cmd=None,
+             electronic_estop=None, physical_estop=None):
+        self._update_estop('electronic_estop', electronic_estop,
+                           self.ESTOP_ELECTRONIC_ON, self.ESTOP_ELECTRONIC_OFF, now)
+        self._update_estop('physical_estop', physical_estop,
+                           self.ESTOP_PHYSICAL_ON, self.ESTOP_PHYSICAL_OFF, now)
         if route != self.route:
             self.route = route
             # FollowPath may get a new UUID while the same physical obstacle
@@ -529,7 +549,9 @@ def watch_navigation_speech(node, state, announce):
                    geometry=geometry, scan=value('scan', 1.), pose=value('pose', 1.),
                    trajectory=value('trajectory', .5, after=event_after),
                    goal_active=nav_goal, wheel_pose=value('wheel_pose', 1.),
-                   pos_cmd=value('pos_cmd', 30.))
+                   pos_cmd=value('pos_cmd', 30.),
+                   electronic_estop=signal('electronic_estop', 1.),
+                   physical_estop=signal('physical_estop', 1.))
         if value('planner_fault', 1.0) is not None:
             model.notify('planner_fault', now)
         if value('navigation_fault', 1.0) is not None:

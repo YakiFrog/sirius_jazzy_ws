@@ -1,0 +1,22 @@
+静止確認済み・目視の合図を待機中
+Traceback (most recent call last):
+  File "/usr/lib/python3/dist-packages/serial/serialposix.py", line 565, in read
+    ready, _, _ = select.select([self.fd, self.pipe_abort_read_r], [], [], timeout.time_left())
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/sirius-jazzy-nuc/sirius_jazzy_ws/other_programs/roboteq_identification/serial_cold_start.py", line 191, in interrupt
+    raise InterruptedError(f"Signal {signum}")
+InterruptedError: Signal 15
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/sirius-jazzy-nuc/sirius_jazzy_ws/other_programs/roboteq_identification/serial_cold_start.py", line 283, in <module>
+    main()
+  File "/home/sirius-jazzy-nuc/sirius_jazzy_ws/other_programs/roboteq_identification/serial_cold_start.py", line 249, in main
+    capture.read()
+  File "/home/sirius-jazzy-nuc/sirius_jazzy_ws/other_programs/roboteq_identification/serial_cold_start.py", line 66, in read
+    chunk = self.port.read(min(self.port.in_waiting or 1, 4096))
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3/dist-packages/serial/serialposix.py", line 581, in read
+    raise SerialException('read failed: {}'.format(e))
+serial.serialutil.SerialException: read failed: Signal 15

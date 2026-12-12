@@ -25,6 +25,7 @@ except ImportError:
     dijkstra = None
 
 from file_browser import HostFiles, PGM_LIMIT, TEXT_LIMIT, open_preview_image
+from waypoint_speech_tags import normalize_speech as normalize_waypoint_speech, speech_tag_options
 
 YAML_SUFFIXES = {'.yaml', '.yml'}
 TEXTURE_SUFFIXES = {'.png', '.jpg', '.jpeg', '.webp'}
@@ -45,6 +46,7 @@ SUPPORTED_TYPES = {'int', 'float', 'bool', 'string', 'str', 'pose'}
 ACTION_TYPES = {
     'rotate': {'float'}, 'stop': {'bool'}, 'e_stop': {'bool'}, 'wait_time': {'float'}, 'threshold': {'float'},
     'change_map': {'str', 'string'}, 'speech': {'str', 'string'}, 'person_area': {'bool'},
+    'navigation_mode': {'str', 'string'},
     'manual': {'bool'}, 'initial_pose': {'pose'}, 'angle_degrees': {'float'},
 }
 
@@ -53,37 +55,57 @@ def finite(value):
     return type(value) in (int, float) and math.isfinite(value)
 
 
-def validate_waypoints(document):
+def validate_waypoints(document, *, export=False, navigation_modes=None):
     if not isinstance(document, dict) or not isinstance(document.get('waypoints'), list):
-        raise ValueError('Choose a YAML file with a waypoints array.')
+        raise ValueError('ウェイポイント一覧（waypoints）があるYAMLファイルを選んでください。')
     rows = document['waypoints']
     if len(rows) > MAX_WAYPOINTS:
-        raise ValueError(f'A route may contain at most {MAX_WAYPOINTS} waypoints.')
+        raise ValueError(f'ウェイポイントは1ルートあたり{MAX_WAYPOINTS}件までです。')
     for index, row in enumerate(rows, 1):
         if not isinstance(row, dict) or type(row.get('number')) is not int:
-            raise ValueError(f'Waypoint {index} requires an integer number.')
+            raise ValueError(f'{index}件目のウェイポイントの番号（number）は整数で指定してください。')
+        label = f'ウェイポイント {row["number"]}'
         if not all(finite(row.get(key)) for key in ('x', 'y', 'angle_radians')):
-            raise ValueError(f'Waypoint {row["number"]} requires finite coordinates and heading.')
+            raise ValueError(f'{label}の位置（x、y）と向き（angle_radians）は有限の数値で指定してください。')
         for key in ('rotate', 'wait_time', 'threshold'):
             if key in row and not finite(row[key]):
-                raise ValueError(f'Waypoint {row["number"]}: {key} must be a finite number.')
+                raise ValueError(f'{label}の「{key}」は有限の数値で指定してください。')
         for key in ('stop', 'e_stop', 'person_area'):
             if key in row and type(row[key]) is not bool:
-                raise ValueError(f'Waypoint {row["number"]}: {key} must be true or false.')
+                raise ValueError(f'{label}の「{key}」は true または false で指定してください。')
         for key in ('change_map', 'speech'):
             if key in row and not isinstance(row[key], str):
-                raise ValueError(f'Waypoint {row["number"]}: {key} must be text.')
+                raise ValueError(f'{label}の「{key}」は文字列で指定してください。')
+        if 'navigation_mode' in row:
+            mode = row['navigation_mode']
+            if not isinstance(mode, str) or not mode.strip():
+                raise ValueError(f'{label}の走行モードを選択してください。')
+            if export and navigation_modes is not None and not navigation_modes(mode):
+                raise ValueError(f'{label}の走行モード「{mode}」を利用できません。設定を確認してください。')
+        if export and 'speech' in row:
+            try:
+                normalize_waypoint_speech(row['speech'])
+            except ValueError as error:
+                raise ValueError(f'{label}の「speech」: {error}') from error
         initial = row.get('initial_pose')
         if initial is None:
             continue
         if row.get('change_map'):
-            raise ValueError(f'Waypoint {row["number"]}: use separate waypoints for change_map and initial_pose.')
+            # Same format that mv_goal accepts for retaining heading on a map change.
+            if initial == {'position_mode': 'first_waypoint', 'yaw_mode': 'current'}:
+                continue
+            raise ValueError(
+                f'{label}で地図切り替えと初期姿勢を併用する場合は、切り替え先の先頭WPの位置を使い、'
+                '現在の向きを維持する設定にしてください。座標を直接指定する初期姿勢は別のWPに設定してください。'
+            )
+        if isinstance(initial, dict) and 'position_mode' in initial:
+            raise ValueError(f'{label}で切り替え先の先頭WPを使うには、地図切り替え先（change_map）を指定してください。')
         mode = initial.get('yaw_mode', 'fixed') if isinstance(initial, dict) else None
         keys = ('x', 'y') if mode == 'current' else ('x', 'y', 'yaw')
         if mode not in ('current', 'fixed') or not all(finite(initial.get(k)) for k in keys):
-            raise ValueError(f'Waypoint {row["number"]}: check the initial pose coordinates and heading.')
+            raise ValueError(f'{label}の初期姿勢（initial_pose）の座標と向きの設定を確認してください。')
     if len({row['number'] for row in rows}) != len(rows):
-        raise ValueError('Waypoint numbers must be unique.')
+        raise ValueError('ウェイポイントの番号が重複しています。')
 
 
 def check_json_values(value, depth=0, seen=None):
@@ -121,8 +143,9 @@ class ExportConflict(FileExistsError):
 
 
 class MapEditor:
-    def __init__(self, files):
+    def __init__(self, files, navigation_modes=None):
         self.files = files
+        self.navigation_modes = navigation_modes
         self.root = files.workspace / 'maps_waypoints'
         self.map_directories = (self.root / 'maps', self.root / 'map_archive')
         self.tile_lock = Lock()
@@ -254,6 +277,20 @@ class MapEditor:
     def load_map(self, value):
         metadata, _ = self.map_data(value)
         return metadata
+
+    def associated_landmarks(self, value):
+        """Load the landmark JSON stored beside a map, if it exists."""
+        map_path = self.scoped_file(value, self.map_directories)
+        landmark_path = map_path.with_name(f'{map_path.stem}.landmarks.json')
+        if not landmark_path.is_file():
+            return {'exists': False, 'path': str(landmark_path), 'document': None}
+        source = self.files.text(str(landmark_path))
+        if source['truncated']:
+            raise ValueError('Landmark JSON files may be up to 512 KiB.')
+        document = json.loads(source['text'])
+        if not isinstance(document, dict) or not isinstance(document.get('landmarks'), list):
+            raise ValueError('The landmark JSON must contain a landmarks array.')
+        return {'exists': True, 'path': str(landmark_path), 'document': document}
 
     def texture_candidate(self, palette_path, data):
         """Find an optional full-resolution image beside the indexed PGM.
@@ -1386,7 +1423,7 @@ class MapEditor:
     def load_waypoints(self, value):
         path = self.scoped_file(value, (self.root / 'waypoints',))
         if path.suffix.lower() not in YAML_SUFFIXES:
-            raise ValueError('Choose a waypoint YAML file.')
+            raise ValueError('ウェイポイントのYAMLファイルを選んでください。')
         document = self.read_yaml(path)
         # Older editors can write an empty list as "waypoints:".
         if isinstance(document, dict) and 'waypoints' in document and document['waypoints'] is None:
@@ -1402,7 +1439,7 @@ class MapEditor:
             raise ValueError('Use a visible filename ending in .yaml or .yml.')
         document = body.get('document')
         check_json_values(document)
-        validate_waypoints(document)
+        validate_waypoints(document, export=True, navigation_modes=self.navigation_modes)
         data = yaml.safe_dump(document, allow_unicode=True, sort_keys=False).encode()
         if len(data) > TEXT_LIMIT:
             raise ValueError('YAML files may be up to 512 KiB.')
@@ -1443,8 +1480,8 @@ class MapEditor:
         return target
 
 
-def register_map_editor(app, auth_ok, files=None):
-    editor = MapEditor(files or HostFiles())
+def register_map_editor(app, auth_ok, files=None, navigation_modes=None):
+    editor = MapEditor(files or HostFiles(), navigation_modes)
     bp = Blueprint('map_editor', __name__, url_prefix='/api/map-editor')
 
     @bp.before_request
@@ -1486,6 +1523,10 @@ def register_map_editor(app, auth_ok, files=None):
     @bp.get('/map')
     def load_map():
         return jsonify(editor.load_map(request.args.get('path')))
+
+    @bp.get('/landmarks')
+    def load_landmarks():
+        return jsonify(editor.associated_landmarks(request.args.get('path')))
 
     @bp.get('/semantic-preview')
     def semantic_preview():
@@ -1562,6 +1603,10 @@ def register_map_editor(app, auth_ok, files=None):
     @bp.get('/waypoints')
     def load_waypoints():
         return jsonify(editor.load_waypoints(request.args.get('path')))
+
+    @bp.get('/speech-tags')
+    def waypoint_speech_tags():
+        return jsonify(speech_tag_options())
 
     @bp.post('/waypoints')
     def save_waypoints():

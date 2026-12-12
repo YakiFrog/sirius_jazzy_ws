@@ -137,7 +137,8 @@ def main():
                     route['at'] = 0.
                     refresh_route(now)
                 error = model.command(data.get('action'), data.get('session'), data.get('seq'),
-                                      now, data.get('key'), interlock(now))
+                                      now, data.get('key'), interlock(now),
+                                      data.get('linear_max'), data.get('angular_max'))
             if data.get('action') in ('stop', 'disable') or (was_active and not model.owner):
                 zero_ticks = 3
             report(data.get('request_id'), error)

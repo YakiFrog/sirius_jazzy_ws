@@ -18,6 +18,7 @@ import struct
 import termios
 from functools import lru_cache
 import json
+import math
 import os
 import pty
 import re
@@ -978,7 +979,7 @@ def visualization_viewer_origin():
 
 
 register_file_browser(app, auth_ok, viewer_url=visualization_viewer_origin)
-register_map_editor(app, auth_ok)
+register_map_editor(app, auth_ok, navigation_modes=NAV_MODE.mode_info)
 register_face(app, auth_ok)
 register_lifecycle(app,auth_ok,lambda:DEFAULT_DOMAIN,lambda:TF_MONITOR.snapshot(DEFAULT_DOMAIN))
 register_ear(app, auth_ok, domain=lambda: DEFAULT_DOMAIN)
@@ -1543,7 +1544,7 @@ def api_teleop():
         return jsonify({"error": "invalid request"}), 400
     action = body.get('action')
     session, sequence = body.get('session'), body.get('seq')
-    if (action not in ('arm', 'heartbeat', 'key', 'disable', 'stop')
+    if (action not in ('arm', 'heartbeat', 'key', 'disable', 'stop', 'limits')
             or not isinstance(session, str) or not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}', session)
             or type(sequence) is not int or sequence < 1):
         return jsonify({"error": "invalid action, session or sequence"}), 400
@@ -1551,10 +1552,15 @@ def api_teleop():
         return jsonify({"error": "invalid key"}), 400
     if 'route_mode' in body and (action != 'arm' or body['route_mode'] not in ('auto', 'mux')):
         return jsonify({'error': 'invalid route mode'}), 400
+    for key, low, high in (('linear_max', .1, 2.0), ('angular_max', .1, 3.14)):
+        if key in body and (type(body[key]) not in (int, float) or not math.isfinite(body[key])
+                            or not low <= body[key] <= high):
+            return jsonify({'error': 'invalid speed limit'}), 400
     domain = str(body.get('domain') or DEFAULT_DOMAIN or '53')
     if not domain.isdigit() or not 0 <= int(domain) <= 232:
         return jsonify({"error": "invalid ROS domain"}), 400
-    result = TELEOP.command({k: body[k] for k in ('action', 'session', 'seq', 'key', 'route_mode') if k in body}, domain)
+    result = TELEOP.command({k: body[k] for k in ('action', 'session', 'seq', 'key', 'route_mode',
+                                                    'linear_max', 'angular_max') if k in body}, domain)
     result = {**TELEOP.status(session), **result}
     return jsonify(result), 200 if result.get('ok') else 409
 
@@ -1688,6 +1694,20 @@ def api_battery():
         for source in ("battery", "driver", "details"):
             if isinstance(data.get(source), dict):
                 data[source] = {**data[source], "state": data["state"]}
+    response = jsonify({**data, "domain": telemetry.get("domain", DEFAULT_DOMAIN)})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/api/md")
+def api_md():
+    if not auth_ok():
+        return jsonify({"error": "auth"}), 401
+    telemetry = TF_MONITOR.snapshot(DEFAULT_DOMAIN)
+    data = dict(telemetry.get("md") or {"state": "waiting"})
+    if not telemetry.get("available"):
+        data["state"] = "receiver_error" if telemetry.get("error") else "connecting"
+        data["receiver_error"] = telemetry.get("error", "")
     response = jsonify({**data, "domain": telemetry.get("domain", DEFAULT_DOMAIN)})
     response.headers["Cache-Control"] = "no-store"
     return response

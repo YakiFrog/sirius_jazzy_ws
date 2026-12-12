@@ -106,12 +106,12 @@ if (typeof module !== 'undefined') module.exports = {navigationDiagnosticState,n
 if (typeof document !== 'undefined') (() => {
   const host = document.querySelector('.top-status');
   if (!host || document.getElementById('navigation-diagnostics-button')) return;
-  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/static/navigation_diagnostics.css?v=20261205-nav-speech-conditions'; document.head.append(style);
+  const style = document.createElement('link'); style.rel = 'stylesheet'; style.href = '/static/navigation_diagnostics.css?v=20261208-condition-voice'; document.head.append(style);
   const button = document.createElement('button'); button.id = 'navigation-diagnostics-button'; button.type = 'button'; button.dataset.tone = 'unknown';
   button.innerHTML = '<span>走行診断</span><b class="nav-diag-badge">未確認</b>'; button.setAttribute('aria-haspopup', 'dialog'); host.append(button);
   const dialog = document.createElement('dialog'); dialog.id = 'navigation-diagnostics-dialog'; dialog.setAttribute('aria-labelledby', 'nav-diag-title');
   dialog.innerHTML = `<div class="nav-diag-heading"><div><small>LIVE / 読み取り専用</small><h2 id="nav-diag-title">走行診断</h2></div><button type="button">閉じる</button></div>
-    <div class="nav-diag-speech-row"><label><input type="checkbox" id="nav-diag-speech-enabled"> 自動読み上げ</label><small id="nav-diag-speech-feedback">該当する走行状態をSiriusFaceで読み上げます</small></div>
+    <div class="nav-diag-speech-row"><label><input type="checkbox" id="nav-diag-speech-enabled"> 自動読み上げ（全体）</label><small id="nav-diag-speech-feedback">該当する走行状態をSiriusFaceで読み上げます</small></div>
     <details id="nav-speech-editor" class="nav-diag-help">
       <summary>自動読み上げの設定</summary>
       <div class="nav-speech-layout">
@@ -122,15 +122,21 @@ if (typeof document !== 'undefined') (() => {
             <h4>発話条件</h4><p id="nav-speech-condition-help"></p><div id="nav-speech-condition-inputs"></div>
           </section>
           <section class="nav-speech-card">
+            <label class="nav-speech-line-toggle"><input type="checkbox" id="nav-speech-line-enabled"> この条件を自動で読み上げる</label>
             <label for="nav-speech-text"><strong>セリフ</strong></label><textarea id="nav-speech-text" rows="3" maxlength="140"></textarea>
             <div class="nav-speech-actions">
               <label>表情タグ <select id="nav-speech-expression"></select></label>
               <button type="button" id="nav-speech-insert">＋ タグを挿入</button>
             </div>
             <p id="nav-speech-variables" class="nav-diag-note"></p>
+            <details class="nav-speech-voice">
+              <summary>音声設定</summary>
+              <label><input type="checkbox" id="nav-speech-custom-voice"> この条件の音声を調整</label>
+              <fieldset id="nav-speech-voice-controls" hidden></fieldset>
+            </details>
             <div class="nav-speech-preview">
               <div class="nav-speech-live"><img id="nav-speech-face" alt="SiriusFaceの現在の表示" hidden><span id="nav-speech-face-empty">顔 未取得</span></div>
-              <div><strong>SiriusFace プレビュー</strong><br><button type="button" id="nav-speech-preview">▶ 試しに再生</button></div>
+              <div><strong>SiriusFace プレビュー</strong><br><button type="button" id="nav-speech-preview">SiriusFaceで再生</button> <button type="button" id="nav-speech-browser">▶ このブラウザーで試し読み</button><audio id="nav-speech-audio" controls hidden></audio></div>
             </div>
           </section>
           <div class="nav-speech-footer">
@@ -190,24 +196,88 @@ if (typeof document !== 'undefined') (() => {
   let selectedLine;
   const drafts = new Map();
   const icons = {mppi_blocked:'!', mppi_detour:'↱', nav_backup:'↶', waitpath_wait:'Ⅱ',
-    waitpath_turn:'⟳', planner_fault:'◇', navigation_fault:'!', mode_changed:'⇄'};
+    waitpath_turn:'⟳', planner_fault:'◇', navigation_fault:'!', mode_changed:'⇄',
+    estop_electronic_on:'⏻', estop_electronic_off:'▶',
+    estop_physical_on:'⚠', estop_physical_off:'✓'};
   const groups = [
     ['MPPI · 通常系', key => key.startsWith('mppi_')],
     ['Nav2 · 復旧', key => key === 'nav_backup'],
-    ['その他の条件', key => !key.startsWith('mppi_') && key !== 'nav_backup'],
+    ['非常停止', key => key.startsWith('estop_')],
+    ['その他の条件', key => !key.startsWith('mppi_') && !key.startsWith('estop_') && key !== 'nav_backup'],
   ];
   const speechText = editor.querySelector('#nav-speech-text');
+  const lineEnabled = editor.querySelector('#nav-speech-line-enabled');
   const expressions = editor.querySelector('#nav-speech-expression');
   const result = editor.querySelector('#nav-speech-result');
   const setControls = disabled => editor.querySelectorAll('select,textarea,button,input').forEach(control => control.disabled = disabled);
   const speechEndpoint = '/api/face/automatic-speech';
-  let voiceLines;
-  async function speechRequest(method, body) {
+  let voiceLines, voiceDefaults, browserAudioUrl;
+  const voiceControls = editor.querySelector('#nav-speech-voice-controls');
+  const customVoice = editor.querySelector('#nav-speech-custom-voice');
+  const browserAudio = editor.querySelector('#nav-speech-audio');
+  customVoice.onchange = () => { voiceControls.hidden = !customVoice.checked; };
+
+  function readVoice() {
+    return customVoice.checked ? Object.fromEntries(
+      [...voiceControls.querySelectorAll('input,select')].map(input => [input.name, Number(input.value)])) : null;
+  }
+  function paintVoice(voice) {
+    customVoice.checked = Boolean(voice);
+    voiceControls.hidden = !customVoice.checked;
+    const settings = voice || voiceDefaults;
+    for (const input of voiceControls.querySelectorAll('input,select')) {
+      if (input.tagName === 'SELECT' && ![...input.options].some(option => Number(option.value) === settings.style_id))
+        input.add(new Option('モデル ' + settings.style_id, settings.style_id));
+      input.value = settings[input.name];
+      input.oninput?.();
+    }
+  }
+  function addVoiceControls(data) {
+    voiceDefaults = data.voice_defaults;
+    const model = document.createElement('select');
+    model.name = 'style_id';
+    model.add(new Option('標準モデル', voiceDefaults.style_id));
+    const row = document.createElement('label');
+    row.append('モデル', model);
+    voiceControls.append(row);
+    fetch('/api/face/voice-models', {cache:'no-store', signal:AbortSignal.timeout(10000)})
+      .then(response => response.ok ? response.json() : null).then(payload => {
+        for (const item of payload?.models || []) {
+          const caption = item.speaker + ' · ' + item.style;
+          const existing = [...model.options].find(option => Number(option.value) === item.style_id);
+          if (existing) existing.textContent = caption;
+          else model.add(new Option(caption, item.style_id));
+        }
+      }).catch(() => {});
+    for (const [key, label, step] of [['speed','速度',.05], ['pitch','ピッチ',.01], ['intonation','抑揚',.05], ['volume','音量',.05]]) {
+      const [min,max] = data.voice_ranges[key];
+      const row = document.createElement('label');
+      const input = document.createElement('input');
+      const output = document.createElement('output');
+      Object.assign(input, {type:'range', name:key, min, max, step});
+      input.oninput = () => { output.value = Number(input.value).toFixed(2); };
+      row.append(label, input, output);
+      voiceControls.append(row);
+    }
+  }
+  function clearBrowserAudio() {
+    if (!browserAudioUrl) return;
+    browserAudio.pause();
+    browserAudio.removeAttribute('src');
+    browserAudio.load();
+    URL.revokeObjectURL(browserAudioUrl);
+    browserAudioUrl = null;
+    browserAudio.hidden = true;
+  }
+  dialog.addEventListener('close', clearBrowserAudio);
+  editor.addEventListener('toggle', () => { if (!editor.open) clearBrowserAudio(); });
+  async function speechRequest(method, body, audio = false) {
     const response = await fetch(speechEndpoint, {
-      method, cache: 'no-store', signal: AbortSignal.timeout(8000),
+      method, cache: 'no-store', signal: AbortSignal.timeout(audio ? 35000 : 30000),
       headers: body ? {'Content-Type': 'application/json'} : undefined,
       body: body ? JSON.stringify(body) : undefined,
     });
+    if (response.ok && audio) return response.blob();
     const data = await response.json();
     if (!response.ok) throw new Error(data.error === 'auth' ? 'ログインが必要です' : data.error || '処理に失敗しました');
     return data;
@@ -223,13 +293,37 @@ if (typeof document !== 'undefined') (() => {
     if (dialog.open && editor.open) syncFace();
   });
 
+  function paintLineState(line) {
+    const button = [...eventList.querySelectorAll('button')].find(item => item.dataset.key === line.key);
+    if (button) button.dataset.enabled = String(line.enabled !== false);
+  }
+  async function saveLineEnabled() {
+    if (!selectedLine) return;
+    const line = selectedLine;
+    lineEnabled.disabled = true;
+    try {
+      const data = await speechRequest('PATCH', {key:line.key, enabled:lineEnabled.checked});
+      Object.assign(line, data);
+      lineEnabled.checked = line.enabled !== false;
+      paintLineState(line);
+      result.textContent = line.enabled ? 'この条件を自動読み上げします。' : 'この条件の自動読み上げをオフにしました。';
+    } catch (error) {
+      lineEnabled.checked = line.enabled !== false;
+      result.textContent = error.message;
+    } finally { lineEnabled.disabled = false; }
+  }
+  lineEnabled.addEventListener('change', saveLineEnabled);
   function selectSpeechLine(line) {
-    if (selectedLine) drafts.set(selectedLine.key, {text:speechText.value,
+    clearBrowserAudio();
+    if (selectedLine) drafts.set(selectedLine.key, {text:speechText.value, enabled:lineEnabled.checked, voice:readVoice(),
       values:[...conditionInputs.querySelectorAll('input')].map(input => input.value)});
     selectedLine = line;
     const draft = drafts.get(line.key);
     editor.querySelector('#nav-speech-title').textContent = line.label;
     speechText.value = draft ? draft.text : line.text;
+    lineEnabled.checked = draft ? draft.enabled : line.enabled !== false;
+    paintVoice(draft ? draft.voice : line.voice);
+    paintLineState(line);
     conditionCard.hidden = !line.condition_help;
     editor.querySelector('#nav-speech-condition-help').textContent = line.condition_help || '';
     conditionInputs.replaceChildren(...(line.conditions || []).map((field, index) => {
@@ -274,13 +368,15 @@ if (typeof document !== 'undefined') (() => {
           icon.setAttribute('aria-hidden', 'true');
           icon.textContent = icons[line.key] || '♪';
           button.append(icon, line.label);
+          button.dataset.enabled = String(line.enabled !== false);
           button.addEventListener('click', () => selectSpeechLine(line));
           group.append(button);
         }
         eventList.append(group);
       }
+      addVoiceControls(data);
       voiceLines = data.lines;
-      expressions.replaceChildren(...data.expressions.map(tag => new Option('[' + tag + ']', tag)));
+      expressions.replaceChildren(...data.expressions.map(tag => new Option(tag === 'failure' ? '壊れてる [failure]' : '[' + tag + ']', tag)));
       selectSpeechLine(voiceLines[0]);
     } catch (error) { result.textContent = error.message; }
     finally { setControls(!voiceLines); }
@@ -302,11 +398,30 @@ if (typeof document !== 'undefined') (() => {
     if (action === 'save' && inputs.some(input => !input.reportValidity())) return;
     setControls(true);
     try {
-      const preview = action === 'preview', reset = action === 'reset';
-      const body = preview ? {key, text:speechText.value, preview:true}
+      const local = action === 'browser';
+      const preview = local || action === 'preview', reset = action === 'reset';
+      const body = preview ? {key, text:speechText.value, preview:true, voice:readVoice(),
+        destination:local ? 'browser' : 'face'}
         : reset ? {key, text:null, reset_conditions:true}
-        : {key, text:speechText.value,
+        : {key, text:speechText.value, enabled:lineEnabled.checked, voice:readVoice(),
            conditions:Object.fromEntries(inputs.map(input => [input.name, input.valueAsNumber]))};
+      if (local) {
+        clearBrowserAudio();
+        result.textContent = '試し読みを準備しています…';
+        const audio = await speechRequest('POST', body, true);
+        if (!dialog.open || !editor.open) return;
+        browserAudioUrl = URL.createObjectURL(audio);
+        browserAudio.src = browserAudioUrl;
+        browserAudio.hidden = false;
+        try {
+          await browserAudio.play();
+          result.textContent = 'このブラウザーで再生しています。';
+        } catch (error) {
+          if (error.name !== 'NotAllowedError') throw error;
+          result.textContent = '再生ボタンを押してください。';
+        }
+        return;
+      }
       const data = await speechRequest(preview ? 'POST' : 'PATCH', body);
       if (!preview) {
         Object.assign(line, data);
@@ -318,7 +433,7 @@ if (typeof document !== 'undefined') (() => {
     } catch (error) { result.textContent = error.message; }
     finally { setControls(false); }
   }
-  for (const action of ['save', 'preview', 'reset']) {
+  for (const action of ['save', 'preview', 'browser', 'reset']) {
     editor.querySelector('#nav-speech-' + action).onclick = () => submitSpeech(action);
   }
   const definitions = [

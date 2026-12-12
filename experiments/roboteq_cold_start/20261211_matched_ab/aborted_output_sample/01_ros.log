@@ -1,0 +1,12 @@
+/home/sirius-jazzy-nuc/sirius_jazzy_ws/experiments/roboteq_cold_start/20261211_matched_ab/01_ros
+ready 2026-12-11T14:46:05.643949+09:00
+pulse_started 2026-12-11T14:46:11.783771+09:00
+zero_sent 2026-12-11T14:46:12.704260+09:00
+zero_confirmed 2026-12-11T14:46:13.916967+09:00
+Traceback (most recent call last):
+  File "/tmp/sirius-matched.UD5ZSy/pulse.py", line 90, in <module>
+    check()
+  File "/tmp/sirius-matched.UD5ZSy/pulse.py", line 47, in check
+    assert d.closed_loop and d.md_output_valid_ch1 and d.md_output_valid_ch2, (
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Missing motor output feedback: closed_loop=True valid=False/False age=-1.0/-1.0

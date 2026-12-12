@@ -1,0 +1,21 @@
+format_version: '1.0'
+map:
+  image: 15F-1126.pgm
+  resolution: 0.05
+  origin:
+  - -10.273
+  - -29.296
+  - 0
+  name: 15F-1126
+  yaml: 15F-1126.yaml
+landmarks:
+- name: エレベータ前
+  x: 12.54548841543767
+  y: -13.466174469695995
+  yaw: 0
+  aliases: []
+- name: 家
+  x: 0.3220209356968162
+  y: -0.9817554998198759
+  yaw: 0
+  aliases: []

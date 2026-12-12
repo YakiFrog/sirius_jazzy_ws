@@ -11,6 +11,8 @@ import threading
 import time
 from pathlib import Path
 
+from automatic_speech import line_enabled
+
 
 class NavModeService:
     def __init__(self, home=None):
@@ -196,7 +198,8 @@ class NavModeService:
             self.ensure_watcher(domain)
             env = dict(os.environ)
             env['ROS_DOMAIN_ID'] = domain
-            env['SIRIUS_NAV_MODE_SPEECH'] = '1' if self.speech_enabled() else '0'
+            mode_speech = self.speech_enabled() and line_enabled('mode_changed')
+            env['SIRIUS_NAV_MODE_SPEECH'] = '1' if mode_speech else '0'
             try:
                 result = subprocess.run(
                     ['bash', str(self.apply_script), mode, '--json'],

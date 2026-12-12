@@ -1,0 +1,10 @@
+[INFO] [1796968679.801425157] [roboteq_ros2_driver]: Opening serial port on /dev/roboteq at 230400...
+[INFO] [1796968679.801932733] [roboteq_ros2_driver]: Successfully opened serial port
+[INFO] [1796968679.862609699] [roboteq_ros2_driver]: Drive config: wheel_circumference=0.8250 pulse=475 gear_ratio=1.000 speed_scale=0.5200 motor_sign=(R=-1,L=-1) encoder_sign=(R=-1,L=-1)
+[INFO] [1796968709.848833716] [roboteq_ros2_driver]: Odometry data rate: 3.26 KB/s, packets: 23046
+[WARN] [1796968734.504006847] [roboteq_ros2_driver]: Low voltage soft stop start: decel=0.80 m/s^2. Motor output will ramp to zero instead of being cut instantly.
+[WARN] [1796968734.523786449] [roboteq_ros2_driver]: Stop reason=low_voltage voltage=10.40V trip=10.50V recover=12.00V FF=0 telemetry_valid=1
+[WARN] [1796968734.524093608] [roboteq_ros2_driver]: E-STOP active (software=0 hardware=1): closed-loop state reset, motor command zeroed
+[INFO] [1796968739.882070447] [roboteq_ros2_driver]: Odometry data rate: 3.21 KB/s, packets: 22488
+[INFO] [1796968763.913280544] [rclcpp]: signal_handler(signum=2)
+stop

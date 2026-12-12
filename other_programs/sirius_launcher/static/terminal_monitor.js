@@ -25,6 +25,7 @@ const TerminalMonitor = (() => {
     if (waypoint.person_area) actions.push('人物探索');
     if (waypoint.change_map) actions.push('地図切替 ' + waypoint.change_map);
     if (waypoint.initial_pose) actions.push('初期姿勢');
+    if (waypoint.navigation_mode) actions.push(`走行モード ${waypoint.navigation_mode}`);
     if (waypoint.e_stop === true || waypoint.e_stop === false) actions.push('電子停止 ' + (waypoint.e_stop ? 'ON' : 'OFF'));
     if (waypoint.speech) actions.push('発話');
     return actions.join(' / ') || 'なし';
@@ -175,7 +176,8 @@ const TerminalMonitor = (() => {
   const routePhases = {
     running:'走行中', paused:'一時停止中', cancelling:'Nav2の停止を確認中…',
     waiting:'ウェイポイントで待機中', person_hold:'人物探索で停止中',
-    map_change:'地図切替中', initial_pose:'初期姿勢を設定中', cancelled:'ルートは取り消されました',
+    map_change:'地図切替中', initial_pose:'初期姿勢を設定中', mode_change:'走行モードを適用中',
+    cancelled:'ルートは取り消されました',
   };
 
   class WaypointControls {

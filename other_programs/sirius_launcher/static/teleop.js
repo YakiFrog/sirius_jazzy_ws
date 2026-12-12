@@ -1,6 +1,23 @@
 'use strict';
 const DRIVE={session:'',seq:0,enabled:false,wantEnabled:false,pendingArm:false,stopping:false,visible:false,heartbeatBusy:false,lastReply:0,state:null,disabledReason:''};
 const DRIVE_KEYS={ArrowUp:65,ArrowDown:66,ArrowLeft:68,ArrowRight:67,',':44,'.':46};
+const DRIVE_LIMIT_DEFAULT={linear:1.0,angular:.9};
+const DRIVE_LIMIT_KEY='sirius-teleop-limits';
+function driveLimitInputs(){return {linear:document.getElementById('drive-linear-max'),angular:document.getElementById('drive-angular-max')};}
+function driveReadLimits(){
+  const inputs=driveLimitInputs();
+  const linear=Number(inputs.linear&&inputs.linear.value),angular=Number(inputs.angular&&inputs.angular.value);
+  if(!Number.isFinite(linear)||!Number.isFinite(angular)||linear<.1||linear>2||angular<.1||angular>3.14)return null;
+  return {linear,angular};
+}
+function drivePersistLimits(limits){try{localStorage.setItem(DRIVE_LIMIT_KEY,JSON.stringify(limits));}catch(error){}}
+function driveRestoreLimits(){
+  const inputs=driveLimitInputs();if(!inputs.linear||!inputs.angular)return;
+  let limits=DRIVE_LIMIT_DEFAULT;
+  try{const saved=JSON.parse(localStorage.getItem(DRIVE_LIMIT_KEY)||'null');if(saved&&Number.isFinite(saved.linear)&&Number.isFinite(saved.angular))limits=saved;}catch(error){}
+  inputs.linear.value=String(limits.linear);inputs.angular.value=String(limits.angular);
+}
+driveRestoreLimits();
 function driveSession(){return crypto.randomUUID?crypto.randomUUID().replaceAll('-',''):Array.from(crypto.getRandomValues(new Uint8Array(20)),b=>b.toString(16).padStart(2,'0')).join('');}
 function drivePaint(state){
   if(state)DRIVE.state=state;
@@ -28,18 +45,25 @@ function drivePaint(state){
   document.getElementById('drive-topic').textContent=s.topic||'/cmd_vel';
   routeChoice.disabled=!!(s.enabled||DRIVE.pendingArm);
   if(s.enabled&&s.route_mode)routeChoice.value=s.route_mode;
+  // Do not overwrite the user's limit inputs from polling; they are applied
+  // explicitly with the limits action or when arming.
 }
 async function driveRequest(action,key){
   if(!DRIVE.session)DRIVE.session=driveSession();
   const body={action,session:DRIVE.session,seq:++DRIVE.seq,domain:dom()};
   if(action==='arm')body.route_mode=document.getElementById('drive-route-mode').value;
+  if(action==='arm'||action==='limits'){
+    const limits=driveReadLimits();
+    if(!limits)throw new Error('速度上限は 並進0.1〜2.0 m/s、旋回0.1〜3.14 rad/s で指定してください');
+    body.linear_max=limits.linear;body.angular_max=limits.angular;
+  }
   if(key!==undefined)body.key=key;
   const superseded=()=>body.session!==DRIVE.session||body.seq<DRIVE.lastReply||
     (DRIVE.stopping&&(action==='heartbeat'||action==='key'));
   let response,state;
   try{
     response=await fetch('/api/teleop',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(body),signal:AbortSignal.timeout(900)});
+      body:JSON.stringify(body),signal:AbortSignal.timeout(6000)});
     state=await response.json();
   }catch(error){
     if(superseded())return;
@@ -64,10 +88,29 @@ async function driveRequest(action,key){
 async function driveArm(){
   if(DRIVE.enabled){driveDisable();return;}
   if(DRIVE.pendingArm||DRIVE.stopping)return;
+  const limits=driveReadLimits();
+  if(!limits){toast('速度上限は 並進0.1〜2.0 m/s、旋回0.1〜3.14 rad/s で指定してください',true);return;}
+  drivePersistLimits(limits);
   DRIVE.session=driveSession();DRIVE.seq=0;DRIVE.lastReply=0;DRIVE.wantEnabled=true;DRIVE.pendingArm=true;DRIVE.disabledReason='';drivePaint();
   try{await driveRequest('arm');document.getElementById('drive-panel').focus({preventScroll:true});}
   catch(error){driveDisable(error.message);}
   finally{DRIVE.pendingArm=false;drivePaint();}
+}
+async function driveApplyLimits(){
+  const limits=driveReadLimits();
+  if(!limits){toast('速度上限は 並進0.1〜2.0 m/s、旋回0.1〜3.14 rad/s で指定してください',true);return;}
+  drivePersistLimits(limits);
+  try{await driveRequest('limits');toast('速度上限を適用しました');}
+  catch(error){toast(error.message,true);}
+}
+function driveResetLimits(){
+  const inputs=driveLimitInputs();
+  if(!inputs.linear||!inputs.angular)return;
+  inputs.linear.value=String(DRIVE_LIMIT_DEFAULT.linear);
+  inputs.angular.value=String(DRIVE_LIMIT_DEFAULT.angular);
+  drivePersistLimits(DRIVE_LIMIT_DEFAULT);
+  if(DRIVE.enabled)driveApplyLimits();
+  else toast('速度上限を 1.0 m/s / 0.9 rad/s に戻しました');
 }
 function driveDisable(reason){
   const shouldSend=DRIVE.wantEnabled||DRIVE.pendingArm;
@@ -94,7 +137,7 @@ async function drivePoll(){
   const session=DRIVE.session,sequence=DRIVE.seq;
   const isCurrent=()=>session===DRIVE.session&&sequence===DRIVE.seq;
   try{
-    const response=await fetch('/api/teleop/status?session='+encodeURIComponent(session),{cache:'no-store',signal:AbortSignal.timeout(2000)});
+    const response=await fetch('/api/teleop/status?session='+encodeURIComponent(session),{cache:'no-store',signal:AbortSignal.timeout(6000)});
     if(!response.ok)throw new Error('状態を確認できません');
     const state=await response.json();
     if(!isCurrent())return;
@@ -188,6 +231,8 @@ function toggleTeleop(force){
 document.getElementById('drive-close').addEventListener('click',()=>toggleTeleop(false));
 document.querySelectorAll('[data-drive-key]').forEach(button=>button.addEventListener('click',()=>driveKey(Number(button.dataset.driveKey))));
 document.getElementById('drive-arm').addEventListener('click',driveArm);
+document.getElementById('drive-limits-apply').addEventListener('click',driveApplyLimits);
+document.getElementById('drive-limits-reset').addEventListener('click',driveResetLimits);
 document.getElementById('drive-route-mode').addEventListener('change',()=>drivePaint());
 document.getElementById('drive-stop').addEventListener('click',driveStop);
 function driveElectronicStop(active){
@@ -217,6 +262,31 @@ window.addEventListener('pagehide',()=>{
   navigator.sendBeacon('/api/teleop',new Blob([JSON.stringify({action:'disable',session:DRIVE.session,seq:++DRIVE.seq,domain:dom()})],{type:'application/json'}));
   DRIVE.enabled=false;DRIVE.wantEnabled=false;
 });
+// Allow the Face dialog to host the same teleop panel without duplicating controls.
+let faceTeleopHost=null;
+window.siriusTeleopAttach=function(host){
+  if(!host)return;
+  driveDisable();
+  faceTeleopHost=host;
+  DRIVE_DRAWER.hidden=true;
+  document.getElementById('drive-close').hidden=true;
+  if(DRIVE_PANEL.parentElement!==host)host.append(DRIVE_PANEL);
+  document.getElementById('header-teleop').setAttribute('aria-expanded','false');
+  DRIVE.visible=true;
+  drivePaint();
+  drivePoll();
+};
+window.siriusTeleopDetach=function(){
+  driveDisable();
+  faceTeleopHost=null;
+  if(DRIVE_PANEL.parentElement!==DRIVE_ANCHOR.parentElement || DRIVE_PANEL.previousSibling!==DRIVE_ANCHOR)DRIVE_ANCHOR.after(DRIVE_PANEL);
+  DRIVE_DRAWER.hidden=true;
+  document.getElementById('drive-close').hidden=true;
+  document.getElementById('header-teleop').setAttribute('aria-expanded','false');
+  DRIVE.visible=false;
+  drivePaint();
+};
+
 setInterval(async()=>{
   if(!DRIVE.enabled||DRIVE.stopping||DRIVE.heartbeatBusy)return;
   DRIVE.heartbeatBusy=true;

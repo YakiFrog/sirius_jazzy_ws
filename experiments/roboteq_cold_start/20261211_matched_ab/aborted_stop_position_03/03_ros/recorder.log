@@ -1,0 +1,11 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1796968679.873405305] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1796968679.878456796] [rosbag2_recorder]: Listening for topics...
+[INFO] [1796968679.878496590] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1796968679.879586293] [rosbag2_recorder]: Subscribed to topic '/rosout'
+[INFO] [1796968679.879666354] [rosbag2_recorder]: Recording...
+[INFO] [1796968679.985886252] [rosbag2_recorder]: Subscribed to topic '/cmd_vel'
+[INFO] [1796968679.990287157] [rosbag2_recorder]: Subscribed to topic '/odom'
+[INFO] [1796968679.991537888] [rosbag2_recorder]: Subscribed to topic '/parameter_events'
+[INFO] [1796968679.992889490] [rosbag2_recorder]: Subscribed to topic '/roboteq/diagnostics'
+[INFO] [1796968679.993458819] [rosbag2_recorder]: Subscribed to topic '/roboteq/status'
+[INFO] [1796968679.995365529] [rosbag2_recorder]: Subscribed to topic '/tf'
