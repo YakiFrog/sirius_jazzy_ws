@@ -137,3 +137,21 @@
 - 対象: `src/sirius/sirius_navigation/test/test_move_goal_normal_arrival.py`
 - 理由: PCで作成した地図切り替え時の向き維持設定の読み書き、日本語の検証メッセージ、speech表情タグ、WP到達時の走行モード適用を取り込んだ。NUCのランドマーク読み込み、Nav2ゴール再送、既存の条件別音声・字幕処理を維持した。
 - 確認: NUCのWebで1128-atc-02の95点とWP98の設定を確認。幅1280px・390pxで表情タグ挿入とモード選択を操作した。NUCの隔離ROS環境で同じwait_normalの再適用とnormalへの切替後の次ゴールを確認し、pytest 65件に合格。Web更新前後で既存18プロセスのPIDが一致。実機走行・実音声は未検証。反映前ファイルは ~/sirius_trials/waypoint-actions-20261212.2E1MuA/backup に保存した。
+
+## 2026-12-13 | NUCの走行BAGにHokuyoの生スキャンを追加
+- 対象: `bash/startup_bash/navigation_recording.py`
+- 理由: ATC終盤でローカルコストマップに残ったセルを、Hokuyoの有効測距・無効値と突き合わせる。従来の/scanと/scan3とは別の入力である/hokuyo_scanをrecord_rosbagに追加した。Velodyne点群は記録対象に追加していない。
+- 確認: NUCのROSドメイン53で記録対象から選んだ短い確認BAGに/hokuyo_scan 244件とローカルコストマップ14件が入った。試験用BAGと変更前のコピーは ~/sirius_trials/hokuyo-recording-20261213.vnzpyx に保存。残留原因の特定やNav2の制御変更は含まない。
+
+## 2026-12-13 | NUCのATC走行後データを同期
+- 対象: `maps_waypoints/maps/1128-atc-01-02.pgm`
+- 対象: `maps_waypoints/maps/1128-atc-01-02.yaml`
+- 対象: `maps_waypoints/maps/1128-atc-2f-02.pgm`
+- 対象: `maps_waypoints/maps/1128-atc-2f-02.yaml`
+- 対象: `maps_waypoints/waypoints/1128-atc-01yaml.yaml`
+- 対象: `maps_waypoints/waypoints/1128-atc-01-02.yaml`
+- 対象: `maps_waypoints/waypoints/1128-atc-02.yaml`
+- 対象: `maps_waypoints/waypoints/1128-atc-2f-01.yaml`
+- 対象: `maps_waypoints/waypoints/1128-atc-2f-02.yaml`
+- 理由: 走行実験終了時点のNUCの地図・ウェイポイントをGitHubとPCで参照できるようにする。2f-01の周回先は1128-atc-01-02。
+- 確認: 変更後のYAML、地図切り替え先のファイル、PGMのヘッダーと画素数を検証した。同期作業中の実機走行は未実施。

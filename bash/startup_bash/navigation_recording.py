@@ -12,7 +12,7 @@ from datetime import datetime
 import yaml
 
 TOPICS = '''
-/experiment_metadata /scan3 /scan /odom /odom/filtered /odometry/filtered /imu /magnetometer
+/experiment_metadata /scan3 /scan /hokuyo_scan /odom /odom/filtered /odometry/filtered /imu /magnetometer
 /Odometry /fastlio/diagnostics /diagnostics /rosout /tf /tf_static /robot_description /joint_states
 /cmd_vel /cmd_vel_nav /cmd_vel_nav_safe /collision_monitor_state /controller_selector /sirius/navigation_mode /cmd_vel_teleop /cmd_vel_web /cmd_vel_smoothed /cmd_vel_direct /cmd_vel_idle
 /amcl_pose /initialpose /map /map_updates /plan /optimal_trajectory /is_rotating_to_heading /goal_pose

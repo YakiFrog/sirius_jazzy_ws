@@ -175,16 +175,17 @@ waypoints:
   y: -284.05634369274713
   angle_radians: 1.2849945068796291
 - number: 42
-  x: -7.82833337862435
-  y: -280.0609213188251
+  x: -8.085909736835347
+  y: -280.0904658296596
   angle_radians: 1.184913657396847
   wait_time: 5
+  threshold: 0.5
   speech: 一時停止するのだ！
   manual: true
   navigation_mode: normal_active
 - number: 99
-  x: -6.882780909990757
-  y: -277.8244254991414
+  x: -7.417016048092492
+  y: -278.2645668414696
   angle_radians: 1.257175674578184
   threshold: 1.5
 - number: 47
@@ -194,8 +195,8 @@ waypoints:
   threshold: 1
   manual: true
 - number: 48
-  x: -0.9665559321784656
-  y: -264.8975500206973
+  x: -0.7173462776325152
+  y: -264.0305059448874
   angle_radians: 0.8627747942317435
   threshold: 1
 - number: 49

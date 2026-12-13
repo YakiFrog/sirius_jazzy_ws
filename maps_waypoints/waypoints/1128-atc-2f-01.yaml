@@ -209,6 +209,6 @@ waypoints:
   x: 90.79351930893448
   y: -18.15219749116455
   angle_radians: -1.9136280565395885
-  change_map: 1128-atc-01
+  change_map: 1128-atc-01-02
   speech: もう一周するぞ！
   manual: true
